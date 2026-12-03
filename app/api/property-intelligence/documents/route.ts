@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { put } from '@vercel/blob'
+import { put } from '@/lib/storage'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
     if (value) filters[key] = value
   }
 
-  const result = await listRecords('documents', crudContext(actor, searchParams), {
+  const result = await listRecords('document', crudContext(actor, searchParams), {
     search: searchParams.get('search') ?? undefined,
     filters,
     sort: 'document_date',
@@ -149,7 +149,7 @@ export async function PATCH(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const context = crudContext(actor, searchParams)
 
-  const record = await updateRecord('documents', id, {
+  const record = await updateRecord('document', id, {
     approvalStatus: decision,
     approvedBy: decision === 'Pending approval' ? null : actor.userName,
     approvedAt: decision === 'Pending approval' ? null : new Date().toISOString(),

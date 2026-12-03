@@ -1,4 +1,4 @@
-import { del, put } from '@vercel/blob'
+import { del, put, readText } from '@/lib/storage'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { db } from '@/lib/db/index'
@@ -126,12 +126,8 @@ export async function POST(request: Request) {
         .where(and(eq(emailJobs.id, backup.id), eq(emailJobs.ownerUserId, actor.id)))
 
       try {
-        const response = await fetch(`https://blob.vercel-storage.com/${backup.blobPathname}`, {
-          headers: { 'x-vercel-token': process.env.BLOB_READ_WRITE_TOKEN ?? '' },
-          cache: 'no-store',
-        })
-        if (!response.ok) throw new Error(`Backup download failed with status ${response.status}`)
-        const raw = await response.text()
+        const raw = backup.blobPathname ? await readText(backup.blobPathname) : null
+        if (raw === null) throw new Error('Backup file is missing from local storage.')
 
         // Encrypted backups are opened before verification; a failed seal means
         // the encryption secret changed or the blob was tampered with.

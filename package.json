@@ -1,19 +1,20 @@
 {
-  "name": "my-project",
+  "name": "netfix-ai-platform",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:seed": "node scripts/db-seed.mjs",
+    "db:setup": "node scripts/db-migrate.mjs && node scripts/db-seed.mjs",
+    "db:reset-password": "node scripts/reset-admin-password.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
-    "@neondatabase/serverless": "^1.2.0",
     "@radix-ui/react-tabs": "^1.2.1",
-    "@vercel/analytics": "1.6.1",
-    "@vercel/blob": "^2.9.0",
     "@xyflow/react": "^12.12.1",
     "ai": "^7.0.173",
     "better-auth": "^1.7.22",

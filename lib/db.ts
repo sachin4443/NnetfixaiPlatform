@@ -1,9 +1,13 @@
-import { neon } from '@neondatabase/serverless'
+// Legacy entry point kept for older routes (`import { sql } from '@/lib/db'`).
+// Everything now goes through the single node-postgres pool in lib/db/index.ts,
+// which talks to any PostgreSQL server via DATABASE_URL (no Neon driver).
+import { sql } from './db/index'
 
-const sql = neon(process.env.DATABASE_URL!)
-
-export async function query<T = Record<string, unknown>>(strings: TemplateStringsArray, ...values: unknown[]) {
-  return sql(strings, ...values) as Promise<T[]>
+export async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+) {
+  return sql<T>(strings, ...values)
 }
 
-export { sql }
+export { sql, pool, db } from './db/index'

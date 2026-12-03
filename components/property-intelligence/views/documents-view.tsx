@@ -47,7 +47,7 @@ function formatBytes(value: unknown): string {
  *
  * Upload a document against a property, classify it from the governed taxonomy,
  * then view it inline, approve or reject it, and download the original. Files are
- * stored privately in Vercel Blob and streamed back through an authenticated
+ * stored privately in local server storage and streamed back through an authenticated
  * route — the blob URL is never exposed to the browser.
  */
 export function DocumentVaultView({ context, onChanged }: { context: ViewContext; onChanged: () => void }) {

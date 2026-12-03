@@ -1,4 +1,4 @@
-import { del, get as readPrivate } from '@vercel/blob'
+import { del, get as readPrivate } from '@/lib/storage'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'

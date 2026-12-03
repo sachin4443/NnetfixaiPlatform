@@ -53,6 +53,9 @@ const STATEMENTS: ReturnType<typeof sql>[] = [
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (owner_user_id, jurisdiction_code)
   )`,
+  // Child tables reference jurisdiction_code alone, so PostgreSQL needs a unique
+  // key on that column before any REFERENCES gst.jurisdictions(jurisdiction_code).
+  sql`CREATE UNIQUE INDEX IF NOT EXISTS gst_jurisdictions_code_uq ON gst.jurisdictions (jurisdiction_code)`,
 
   sql`CREATE TABLE IF NOT EXISTS gst.legal_sources (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1179,8 +1182,25 @@ const STATEMENTS: ReturnType<typeof sql>[] = [
 export function ensureGstSchema(): Promise<void> {
   if (!ensured) {
     ensured = (async () => {
-      for (const statement of STATEMENTS) {
-        await db.execute(statement)
+      // Some tables reference tables declared later in STATEMENTS. Statements that
+      // fail only because a referenced relation does not exist yet (42P01) are
+      // retried after the others, until a pass makes no progress.
+      let pending = [...STATEMENTS]
+      while (pending.length) {
+        const deferred: typeof pending = []
+        let lastError: unknown = null
+        for (const statement of pending) {
+          try {
+            await db.execute(statement)
+          } catch (error) {
+            const code = (error as { cause?: { code?: string }; code?: string })?.cause?.code ?? (error as { code?: string })?.code
+            if (code !== '42P01') throw error
+            deferred.push(statement)
+            lastError = error
+          }
+        }
+        if (deferred.length === pending.length) throw lastError
+        pending = deferred
       }
     })().catch((error) => {
       ensured = null

@@ -38,7 +38,7 @@ type AccountsResponse = {
   providers: string[]
   presets: ProviderPreset[]
   oauth: OAuthStatus
-  vault: 'ready' | 'missing_blob_token' | 'missing_encryption_secret'
+  vault: 'ready' | 'missing_encryption_secret'
 }
 
 type TestResponse = Pick<MailboxDiagnostics, 'checks' | 'folders'> & { ok: boolean; checkedAt: string; error?: string | null }
@@ -58,7 +58,6 @@ type SyncResult = {
 
 const VAULT_COPY: Record<AccountsResponse['vault'], { tone: 'success' | 'warning' | 'danger'; text: string }> = {
   ready: { tone: 'success', text: 'Credential vault ready — passwords are encrypted at rest and never returned to the browser.' },
-  missing_blob_token: { tone: 'warning', text: 'BLOB_READ_WRITE_TOKEN is not set, so mailbox passwords cannot be stored. Use the .eml / .mbox import path instead.' },
   missing_encryption_secret: { tone: 'danger', text: 'The credential encryption secret is not set. Passwords cannot be stored safely — use the import path instead.' },
 }
 

@@ -18,8 +18,8 @@ import { randomInt } from 'node:crypto'
 import pg from 'pg'
 import { hashPassword } from 'better-auth/crypto'
 
-const MIN_PASSWORD_LENGTH = 12
-const ENV_FILE = '.env.development.local'
+const MIN_PASSWORD_LENGTH = 8
+const ENV_FILE = '.env.local'
 
 function loadEnvFile(path) {
   if (process.env.DATABASE_URL || !existsSync(path)) return

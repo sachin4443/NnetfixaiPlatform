@@ -13,7 +13,8 @@
     4. Database "NetfixAiNewSoft" + CREATE EXTENSION vector
     5. .env.local (DATABASE_URL, random BETTER_AUTH_SECRET, admin email)
     6. pnpm install
-    7. pnpm db:migrate + admin ssharma7650@gmail.com / Admin@123 (only if missing)
+    7. pnpm db:migrate + admin login from .env.local (default ssharma7650@gmail.com /
+       Admin@123), created only if missing
     8. optionally starts the app at http://localhost:3000
 
   Optional parameters (defaults match this project):
@@ -276,6 +277,16 @@ if (-not (Test-Path $envFile)) {
   $current = $current -replace '(?m)^DATABASE_URL=.*$', "DATABASE_URL=$databaseUrl"
   [IO.File]::WriteAllText($envFile, $current, (New-Object Text.UTF8Encoding($false)))
   Ok '.env.local already exists - only DATABASE_URL was updated'
+  # Keep the admin login that is already configured (e.g. after change-admin.bat)
+  # unless -AdminEmail / -AdminPassword were given explicitly.
+  if (-not $PSBoundParameters.ContainsKey('AdminEmail')) {
+    $m = [Regex]::Match($current, '(?m)^ADMIN_EMAIL=(.*?)\r?$')
+    if ($m.Success -and $m.Groups[1].Value.Trim()) { $AdminEmail = $m.Groups[1].Value.Trim() }
+  }
+  if (-not $PSBoundParameters.ContainsKey('AdminPassword')) {
+    $m = [Regex]::Match($current, '(?m)^ADMIN_PASSWORD=(.*?)\r?$')
+    if ($m.Success -and $m.Groups[1].Value) { $AdminPassword = $m.Groups[1].Value }
+  }
 }
 
 # ---------------------------------------------------------------- 7. packages

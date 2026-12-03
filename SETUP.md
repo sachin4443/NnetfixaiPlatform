@@ -42,6 +42,18 @@ IIS, ARR and SSL. After a code change run `deploy-iis.bat -Rebuild`
 (setup, build, service restart). Every run writes a full log to
 `C:\VantaCoreAI-Data\logs\deploy-<date>.log`.
 
+### Change the admin login
+
+In the project folder, as administrator:
+
+```bat
+change-admin.bat new@email.com NewPassword
+```
+
+Renames the existing admin account in place (all its data stays), sets the new
+password, signs out old sessions, updates `INITIAL_ADMIN_EMAIL`, `ADMIN_EMAIL`
+and `ADMIN_PASSWORD` in `.env.local`, and restarts the VantaCoreAI service.
+
 ## 0b. Manual quick start (local PostgreSQL)
 
 Requirements: Node.js 20+, pnpm, PostgreSQL 14+ with the **pgvector** extension

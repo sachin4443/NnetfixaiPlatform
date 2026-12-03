@@ -3,7 +3,12 @@
 
   Run by double-clicking deploy-iis.bat in the project folder.
 
-    1. Runs setup-windows.ps1 (Node.js, pnpm, pgvector, database, tables, admin)
+    0. Checks for an existing healthy deployment (service Running, build
+       present, app answers 200). If found, the app, its build and the
+       database are left untouched (steps 1 and 3 are skipped) unless
+       -Rebuild is given.
+    1. Runs setup-windows.ps1 (Node.js, pnpm, pgvector, database, tables,
+       admin only if missing)
     2. Writes production settings into .env.local (https://<domain>)
     3. pnpm build (production build)
     4. Installs or updates the Windows service "VantaCoreAI" (WinSW) that runs
@@ -18,10 +23,12 @@
     7. Requests a Let's Encrypt certificate with win-acme, adds the https
        bindings, and switches on http -> https redirect
 
-  Safe to run again after every code update: it rebuilds and restarts.
+  Safe to run again at any time. After a code update run:
+    deploy-iis.bat -Rebuild
+  A full log of every run is written to C:\VantaCoreAI-Data\logs\deploy-*.log
 
   Parameters (defaults are for this server):
-    -Domain vantacoreai.in  -AppPort 3010  -PgPort 5432
+    -Domain vantacoreai.in  -AppPort 3010  -PgPort 5432  -Rebuild
     -WacsPath "C:\Users\Administrator\Downloads\win-acme.v2.2.9.1701.x64.pluggable"
     -CertEmail <email for Let's Encrypt expiry notices>   -SkipSsl
 #>
@@ -37,7 +44,8 @@ param(
   [string]$DataDir = 'C:\VantaCoreAI-Data',
   [string]$WacsPath = 'C:\Users\Administrator\Downloads\win-acme.v2.2.9.1701.x64.pluggable',
   [string]$CertEmail = 'ssharma7650@gmail.com',
-  [switch]$SkipSsl
+  [switch]$SkipSsl,
+  [switch]$Rebuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,10 +58,19 @@ $WwwDomain = "www.$Domain"
 function Step($text) { Write-Host ''; Write-Host "==> $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "    OK  $text" -ForegroundColor Green }
 function Warn($text) { Write-Host "    !!  $text" -ForegroundColor Yellow }
+$script:transcriptOn = $false
+function Stop-Log {
+  if ($script:transcriptOn) {
+    $script:transcriptOn = $false
+    try { Stop-Transcript | Out-Null } catch { }
+  }
+}
 function Fail($text) {
   Write-Host ''
   Write-Host "DEPLOY FAILED: $text" -ForegroundColor Red
+  if ($script:deployLog) { Write-Host "Full log: $($script:deployLog)" -ForegroundColor Red }
   Write-Host ''
+  Stop-Log
   Read-Host 'Press Enter to close'
   exit 1
 }
@@ -68,16 +85,21 @@ function Download($url, $target) {
   Invoke-WebRequest -Uri $url -OutFile $target -UseBasicParsing
 }
 function Set-EnvValue([string]$file, [string]$key, [string]$value) {
+  # Returns $true when the file was changed.
   $text = ''
   if (Test-Path $file) { $text = [IO.File]::ReadAllText($file) }
   $line = "$key=$value"
-  $pattern = '(?m)^' + [Regex]::Escape($key) + '=.*$'
-  if ([Regex]::IsMatch($text, $pattern)) { $text = [Regex]::Replace($text, $pattern, $line) }
-  else {
+  $pattern = '(?m)^' + [Regex]::Escape($key) + '=(.*?)\r?$'
+  $match = [Regex]::Match($text, $pattern)
+  if ($match.Success) {
+    if ($match.Groups[1].Value -eq $value) { return $false }
+    $text = [Regex]::Replace($text, '(?m)^' + [Regex]::Escape($key) + '=.*?(?=\r?$)', $line.Replace('$', '$$'))
+  } else {
     if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) { $text += "`r`n" }
     $text += "$line`r`n"
   }
   [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($false)))
+  return $true
 }
 function Run-Native([string]$exe, [string[]]$arguments) {
   $ErrorActionPreference = 'Continue'
@@ -105,30 +127,15 @@ Write-Host '==================================================' -ForegroundColor
 Write-Host "Project folder: $ProjectRoot"
 Write-Host '(Keep the project in this folder - the Windows service runs from here.)'
 
-# ---------------------------------------------------------------- 1. base setup
-Step 'Base setup: Node.js, pnpm, pgvector, database, tables, admin'
-& (Join-Path $PSScriptRoot 'setup-windows.ps1') -PgPort $PgPort -PgPassword $PgPassword -NoStart -Unattended
-if ($LASTEXITCODE -ne 0) { Fail 'Base setup failed (see messages above).' }
-Refresh-Path
-Ok 'Base setup complete'
-
-# ---------------------------------------------------------------- 2. production env
-Step 'Writing production settings to .env.local'
-$envFile = Join-Path $ProjectRoot '.env.local'
-New-Item -ItemType Directory -Force -Path (Join-Path $DataDir 'storage') | Out-Null
-Set-EnvValue $envFile 'BETTER_AUTH_URL' "https://$Domain"
-Set-EnvValue $envFile 'TRUSTED_ORIGINS' "https://$WwwDomain"
-Set-EnvValue $envFile 'APP_ORIGIN' "https://$Domain,https://$WwwDomain"
-Set-EnvValue $envFile 'STORAGE_DIR' (Join-Path $DataDir 'storage')
-Ok "BETTER_AUTH_URL=https://$Domain, files stored in $DataDir\storage"
-
-# ---------------------------------------------------------------- 3. stop app + build
 $serviceDir = Join-Path $ProjectRoot 'deploy\service'
 $serviceExe = Join-Path $serviceDir "$ServiceId.exe"
 $serviceXml = Join-Path $serviceDir "$ServiceId.xml"
 $nextBin = Join-Path $ProjectRoot 'node_modules\next\dist\bin\next'
 $logDir = Join-Path $DataDir 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$script:deployLog = Join-Path $logDir ("deploy-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".log")
+try { Start-Transcript -Path $script:deployLog -Force | Out-Null; $script:transcriptOn = $true } catch { Warn "Could not start the log file: $($_.Exception.Message)" }
+Write-Host "Log file: $($script:deployLog)"
 
 function Wait-ServiceStatus([string]$name, [string]$status, [int]$seconds) {
   for ($i = 0; $i -lt $seconds; $i++) {
@@ -155,11 +162,65 @@ function Stop-App {
   }
   Stop-StrayAppProcesses
 }
-Step 'Stopping the running app (if any) for rebuild'
-Stop-App
-Ok 'App stopped'
+function Test-AppHealth([int]$attempts) {
+  for ($i = 0; $i -lt $attempts; $i++) {
+    try {
+      $r = Invoke-WebRequest -Uri "http://127.0.0.1:$AppPort/sign-in" -UseBasicParsing -TimeoutSec 5
+      if ($r.StatusCode -eq 200) { return $true }
+    } catch { }
+    Start-Sleep -Seconds 2
+  }
+  return $false
+}
 
-Step 'Building the production app (pnpm build, 2-5 minutes)'
+# ---------------------------------------------------------------- 0. existing deployment?
+Step 'Checking for an existing deployment'
+$svcNow = Get-Service -Name $ServiceId -ErrorAction SilentlyContinue
+$buildPresent = Test-Path (Join-Path $ProjectRoot '.next\BUILD_ID')
+$alreadyHealthy = $false
+if ($svcNow -and $svcNow.Status -eq 'Running' -and $buildPresent) { $alreadyHealthy = Test-AppHealth 3 }
+if ($svcNow) { Write-Host "    Service $ServiceId : $($svcNow.Status)" } else { Write-Host "    Service $ServiceId : not installed" }
+Write-Host "    Production build  : $(if ($buildPresent) { 'present' } else { 'missing' })"
+Write-Host "    App health (3010) : $(if ($alreadyHealthy) { 'HTTP 200' } else { 'not answering' })"
+$fullDeploy = $Rebuild -or -not $alreadyHealthy
+if ($fullDeploy) {
+  if ($Rebuild) { Ok 'Full deploy requested (-Rebuild): setup, build and service restart' }
+  else { Ok 'No healthy deployment found: running the full deploy' }
+} else {
+  Ok 'Healthy deployment found: the app, its build and the database are left unchanged'
+  Write-Host '    (After code changes run: deploy-iis.bat -Rebuild)'
+}
+
+# ---------------------------------------------------------------- 1. base setup
+if ($fullDeploy) {
+  Step 'Base setup: Node.js, pnpm, pgvector, database, tables, admin (if missing)'
+  & (Join-Path $PSScriptRoot 'setup-windows.ps1') -PgPort $PgPort -PgPassword $PgPassword -NoStart -Unattended
+  if ($LASTEXITCODE -ne 0) { Fail 'Base setup failed (see messages above).' }
+  Refresh-Path
+  Ok 'Base setup complete'
+} else {
+  Step 'Base setup skipped (database and packages already working)'
+}
+
+# ---------------------------------------------------------------- 2. production env
+Step 'Checking production settings in .env.local'
+$envFile = Join-Path $ProjectRoot '.env.local'
+if (-not (Test-Path $envFile)) { Fail ".env.local not found in $ProjectRoot. Run deploy-iis.bat -Rebuild (or setup-windows.bat) first." }
+New-Item -ItemType Directory -Force -Path (Join-Path $DataDir 'storage') | Out-Null
+$envChanged = $false
+$envWanted = [ordered]@{
+  'BETTER_AUTH_URL' = "https://$Domain"
+  'TRUSTED_ORIGINS' = "https://$WwwDomain"
+  'APP_ORIGIN'      = "https://$Domain,https://$WwwDomain"
+  'STORAGE_DIR'     = (Join-Path $DataDir 'storage')
+}
+foreach ($k in $envWanted.Keys) {
+  if (Set-EnvValue $envFile $k $envWanted[$k]) { $envChanged = $true; Write-Host "    updated $k" }
+}
+if ($envChanged) { Ok "Production settings updated (BETTER_AUTH_URL=https://$Domain); the service will be restarted" }
+else { Ok 'Production settings already correct' }
+
+# ---------------------------------------------------------------- 3. stop app + build
 $buildLog = Join-Path $logDir 'build.log'
 function Invoke-Build([string[]]$extra) {
   # cmd captures stdout+stderr into the log; the log is printed afterwards so
@@ -170,18 +231,27 @@ function Invoke-Build([string[]]$extra) {
   Get-Content $buildLog | Select-Object -Last 60 | ForEach-Object { Write-Host "    $_" }
   return $exitCode
 }
-$code = Invoke-Build @()
-if ($code -ne 0) {
-  Warn "Turbopack build failed (exit code $code). Retrying with the webpack builder..."
-  if (Test-Path (Join-Path $ProjectRoot '.next')) { Remove-Item (Join-Path $ProjectRoot '.next') -Recurse -Force }
-  $code = Invoke-Build @('--webpack')
+if ($fullDeploy) {
+  Step 'Stopping the running app (if any) for rebuild'
+  Stop-App
+  Ok 'App stopped'
+
+  Step 'Building the production app (pnpm build, 2-5 minutes)'
+  $code = Invoke-Build @()
+  if ($code -ne 0) {
+    Warn "Turbopack build failed (exit code $code). Retrying with the webpack builder..."
+    if (Test-Path (Join-Path $ProjectRoot '.next')) { Remove-Item (Join-Path $ProjectRoot '.next') -Recurse -Force }
+    $code = Invoke-Build @('--webpack')
+  }
+  if ($code -ne 0) {
+    # Bring the service back so the old state is not left stopped.
+    if (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue) { Start-Service -Name $ServiceId -ErrorAction SilentlyContinue }
+    Fail "Build failed (exit code $code). Full log: $buildLog"
+  }
+  Ok 'Build complete'
+} else {
+  Step 'Build skipped (existing production build is serving the app)'
 }
-if ($code -ne 0) {
-  # Bring the service back so the old state is not left stopped.
-  if (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue) { Start-Service -Name $ServiceId -ErrorAction SilentlyContinue }
-  Fail "Build failed (exit code $code). Full log: $buildLog"
-}
-Ok 'Build complete'
 
 # ---------------------------------------------------------------- 4. Windows service
 Step "Windows service $ServiceId (WinSW)"
@@ -204,16 +274,6 @@ function Invoke-Sc([string[]]$arguments) {
   $exitCode = $LASTEXITCODE
   if ($exitCode -ne 0) { Write-Host "    sc.exe $($arguments -join ' ') -> exit $exitCode : $($output | Out-String)" }
   return $exitCode
-}
-function Test-AppHealth([int]$attempts) {
-  for ($i = 0; $i -lt $attempts; $i++) {
-    try {
-      $r = Invoke-WebRequest -Uri "http://127.0.0.1:$AppPort/sign-in" -UseBasicParsing -TimeoutSec 5
-      if ($r.StatusCode -eq 200) { return $true }
-    } catch { }
-    Start-Sleep -Seconds 2
-  }
-  return $false
 }
 
 # --- service definition (WinSW reads this XML every time the service starts,
@@ -244,8 +304,13 @@ $xml = @"
 $xmlBackup = "$serviceXml.bak"
 $xmlChanged = $true
 if (Test-Path $serviceXml) {
-  $xmlChanged = ([IO.File]::ReadAllText($serviceXml) -ne $xml)
-  if ($xmlChanged) { Copy-Item $serviceXml $xmlBackup -Force }
+  if (-not $fullDeploy) {
+    # Working service: keep its XML exactly as it is.
+    $xmlChanged = $false
+  } else {
+    $xmlChanged = ([IO.File]::ReadAllText($serviceXml).Trim() -ne $xml.Trim())
+    if ($xmlChanged) { Copy-Item $serviceXml $xmlBackup -Force }
+  }
 }
 if ($xmlChanged) {
   [IO.File]::WriteAllText($serviceXml, $xml, (New-Object Text.UTF8Encoding($false)))
@@ -313,11 +378,28 @@ if ($mode -eq 'service') {
 
   # A startup task from an earlier fallback is no longer needed once the service runs.
   if (Get-ScheduledTask -TaskName $ServiceId -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask -TaskName $ServiceId -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $ServiceId -Confirm:$false
+    Ok 'Removed the old Task Scheduler fallback task'
   }
-  Stop-StrayAppProcesses
 
-  Start-Service -Name $ServiceId -ErrorAction SilentlyContinue
+  # WinSW has no "refresh": it re-reads its XML on every start, so a restart
+  # applies a changed XML or .env.local. A running, unchanged service is left alone.
+  $svcState = (Get-Service -Name $ServiceId).Status
+  if ($svcState -eq 'Running') {
+    if ($xmlChanged -or $envChanged) {
+      Write-Host '    Restarting the service to apply the new configuration...'
+      Restart-Service -Name $ServiceId -Force -ErrorAction SilentlyContinue
+    } else {
+      Ok 'Service already running - not restarted'
+    }
+  } else {
+    # Only clear stray processes when the service is not running, otherwise
+    # this would kill the service's own node.exe.
+    Stop-StrayAppProcesses
+    Write-Host "    Starting service (was $svcState)..."
+    Start-Service -Name $ServiceId -ErrorAction SilentlyContinue
+  }
   $running = Wait-ServiceStatus $ServiceId 'Running' 60
   $healthy = $running -and (Test-AppHealth 45)
   if (-not $healthy -and $xmlChanged -and (Test-Path $xmlBackup)) {
@@ -668,6 +750,8 @@ Write-Host '   Email    : ssharma7650@gmail.com'
 Write-Host '   Password : Admin@123'
 Write-Host "   App      : $ServiceId ($mode)  logs: $logDir"
 Write-Host "   Files    : $DataDir\storage"
-Write-Host '   After code changes: run deploy-iis.bat again.'
+Write-Host "   Log      : $($script:deployLog)"
+Write-Host '   After code changes: run deploy-iis.bat -Rebuild'
 Write-Host ''
+Stop-Log
 Read-Host 'Press Enter to close'

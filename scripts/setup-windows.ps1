@@ -13,7 +13,7 @@
     4. Database "NetfixAiNewSoft" + CREATE EXTENSION vector
     5. .env.local (DATABASE_URL, random BETTER_AUTH_SECRET, admin email)
     6. pnpm install
-    7. pnpm db:setup   (all tables + admin ssharma7650@gmail.com / Admin@123)
+    7. pnpm db:migrate + admin ssharma7650@gmail.com / Admin@123 (only if missing)
     8. optionally starts the app at http://localhost:3000
 
   Optional parameters (defaults match this project):
@@ -290,8 +290,11 @@ Ok 'Packages installed'
 Step 'Creating tables and admin login (pnpm db:setup)'
 $env:ADMIN_EMAIL = $AdminEmail
 $env:ADMIN_PASSWORD = $AdminPassword
-& pnpm db:setup
-if ($LASTEXITCODE -ne 0) { Fail 'Database setup failed.' }
+& pnpm db:migrate
+if ($LASTEXITCODE -ne 0) { Fail 'Database migration failed.' }
+# Create the admin only if it does not exist yet; an existing password is never reset.
+& node scripts/db-seed.mjs --if-missing
+if ($LASTEXITCODE -ne 0) { Fail 'Admin seed failed.' }
 Ok 'Database is ready'
 
 # ---------------------------------------------------------------- done

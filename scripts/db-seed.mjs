@@ -7,7 +7,8 @@
  * ADMIN_PASSWORD, ADMIN_NAME in .env.local or on the command line).
  *
  * Idempotent: if the admin already exists its password is reset to the seed
- * password and its old sessions are removed.
+ * password and its old sessions are removed. With --if-missing an existing
+ * admin is left untouched (used by the Windows deploy script).
  *
  * Data restored from Neon belongs to the old account's user id. To keep that
  * data, run once with --adopt-existing: when the database holds exactly one
@@ -24,6 +25,8 @@ const email = (process.env.ADMIN_EMAIL || process.env.INITIAL_ADMIN_EMAIL || 'ss
 const password = process.env.ADMIN_PASSWORD || 'Admin@123'
 const name = process.env.ADMIN_NAME || 'Administrator'
 const adoptExisting = process.argv.includes('--adopt-existing')
+// --if-missing: only create the admin when it does not exist; never reset an existing password.
+const ifMissing = process.argv.includes('--if-missing')
 
 if (process.env.INITIAL_ADMIN_EMAIL && process.env.INITIAL_ADMIN_EMAIL.trim().toLowerCase() !== email) {
   console.warn(`Warning: INITIAL_ADMIN_EMAIL (${process.env.INITIAL_ADMIN_EMAIL}) differs from the seeded admin (${email}).`)
@@ -44,6 +47,12 @@ try {
 
   let { rows: [user] } = await client.query('SELECT id, email FROM public."user" WHERE lower(email) = $1', [email])
   let action = 'updated'
+
+  if (user && ifMissing) {
+    await client.query('ROLLBACK')
+    console.log(`Admin account ${email} already exists - left unchanged.`)
+    process.exit(0)
+  }
 
   if (!user && adoptExisting) {
     const { rows: others } = await client.query('SELECT id, email FROM public."user" ORDER BY "createdAt"')

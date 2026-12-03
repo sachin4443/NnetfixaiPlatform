@@ -36,7 +36,11 @@ double-click **`deploy-iis.bat`**. It runs the base setup above, then:
 - requests a Let's Encrypt certificate with win-acme, adds the https bindings,
   turns on http->https and www->apex redirects. Renewal is automatic.
 
-After any code change, run `deploy-iis.bat` again (rebuild + restart).
+If the service is already running and healthy, `deploy-iis.bat` leaves the app,
+its build, the service XML and the database untouched and only checks/configures
+IIS, ARR and SSL. After a code change run `deploy-iis.bat -Rebuild`
+(setup, build, service restart). Every run writes a full log to
+`C:\VantaCoreAI-Data\logs\deploy-<date>.log`.
 
 ## 0b. Manual quick start (local PostgreSQL)
 

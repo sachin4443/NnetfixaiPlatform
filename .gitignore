@@ -21,3 +21,6 @@ node_modules
 storage/
 tsconfig.tsbuildinfo
 next-env.d.ts
+deploy/service/*.exe
+deploy/service/*.xml
+deploy/service/*.log

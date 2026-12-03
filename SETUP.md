@@ -14,8 +14,29 @@ PostgreSQL 14+ server and uploaded files are stored on the server's disk.
 2. Afterwards start the app any time with **`start-windows.bat`**.
 
 Defaults: PostgreSQL found under `C:\Program Files\PostgreSQL\<newest>`, port
-read from its `postgresql.conf` (fallback 5431), user `postgres`, password
+read from its `postgresql.conf` (fallback 5432), user `postgres`, password
 `root@123` (asked again if wrong), database `NetfixAiNewSoft`.
+
+## 0a. Windows Server: publish on IIS with HTTPS (vantacoreai.in)
+
+Prerequisites: DNS `A @ -> 103.14.120.208` and `CNAME www -> vantacoreai.in`,
+ports 80/443 open, win-acme extracted to
+`C:\Users\Administrator\Downloads\win-acme.v2.2.9.1701.x64.pluggable`.
+
+Copy the project to a permanent folder (e.g. `C:\Websites\vantacoreai-app`) and
+double-click **`deploy-iis.bat`**. It runs the base setup above, then:
+
+- writes production settings to `.env.local` (`BETTER_AUTH_URL=https://vantacoreai.in`,
+  uploads in `C:\VantaCoreAI-Data\storage`)
+- `pnpm build`, and a Windows service **VantaCoreAI** (WinSW) running
+  `next start` on `127.0.0.1:3010`, auto-start and auto-restart
+  (logs: `C:\VantaCoreAI-Data\logs`)
+- installs IIS URL Rewrite + ARR if missing; IIS site **VantaCoreAI**
+  (`C:\Websites\vantacoreai`, bindings vantacoreai.in + www) proxies to the service
+- requests a Let's Encrypt certificate with win-acme, adds the https bindings,
+  turns on http->https and www->apex redirects. Renewal is automatic.
+
+After any code change, run `deploy-iis.bat` again (rebuild + restart).
 
 ## 0b. Manual quick start (local PostgreSQL)
 
@@ -24,7 +45,7 @@ Requirements: Node.js 20+, pnpm, PostgreSQL 14+ with the **pgvector** extension
 
 1. Create the database once: `CREATE DATABASE "NetfixAiNewSoft";`
 2. `copy .env.example .env.local` (Linux/Mac: `cp`) and check `DATABASE_URL`:
-   `postgresql://postgres:root%40123@localhost:5431/NetfixAiNewSoft`
+   `postgresql://postgres:root%40123@localhost:5432/NetfixAiNewSoft`
    (`@` in the password must be written as `%40`). Set a long random `BETTER_AUTH_SECRET`.
 3. `pnpm install`
 4. `pnpm db:setup` — creates all tables (`db/migrations/*.sql`) and seeds the admin:
@@ -44,7 +65,7 @@ Email / Property / GST Intelligence tables are also created by the app itself on
 
 ```bash
 pg_dump "<neon direct connection string>" -Fc --no-owner --no-acl -f neon.dump
-pg_restore -h localhost -p 5431 -U postgres -d NetfixAiNewSoft --no-owner --no-acl neon.dump
+pg_restore -h localhost -p 5432 -U postgres -d NetfixAiNewSoft --no-owner --no-acl neon.dump
 pnpm db:migrate
 pnpm db:seed -- --adopt-existing
 ```
@@ -65,7 +86,7 @@ Set these in `.env.local` (template: `.env.example`).
 
 | Variable | Purpose | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection URL | e.g. `postgresql://postgres:root%40123@localhost:5431/NetfixAiNewSoft` |
+| `DATABASE_URL` | PostgreSQL connection URL | e.g. `postgresql://postgres:root%40123@localhost:5432/NetfixAiNewSoft` |
 | `BETTER_AUTH_URL` | Public URL of the app | `http://localhost:3000` locally |
 | `STORAGE_DIR` | Folder for uploaded files | Default `./storage` |
 | `BETTER_AUTH_SECRET` | Signs session tokens and seals the mailbox credential vault | Use 32+ random characters: `openssl rand -base64 32`. The current value is shorter than that — regenerate it |

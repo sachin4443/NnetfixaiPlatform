@@ -16,7 +16,7 @@
     8. optionally starts the app at http://localhost:3000
 
   Optional parameters (defaults match this project):
-    -PgRoot "C:\Program Files\PostgreSQL\18"  -PgPort 5431  -PgUser postgres
+    -PgRoot "C:\Program Files\PostgreSQL\18"  -PgPort 5432  -PgUser postgres
     -PgPassword "root@123"  -DbName NetfixAiNewSoft  -NoStart
 #>
 [CmdletBinding()]
@@ -29,7 +29,9 @@ param(
   [string]$PgVectorVersion = '0.8.7',
   [string]$AdminEmail = 'ssharma7650@gmail.com',
   [string]$AdminPassword = 'Admin@123',
-  [switch]$NoStart
+  [switch]$NoStart,
+  # Used by deploy-iis.ps1: no questions, return to the caller when done.
+  [switch]$Unattended
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +46,7 @@ function Fail($text) {
   Write-Host ''
   Write-Host "SETUP FAILED: $text" -ForegroundColor Red
   Write-Host ''
-  Read-Host 'Press Enter to close'
+  if (-not $Unattended) { Read-Host 'Press Enter to close' }
   exit 1
 }
 # Any unexpected error: show it and keep the window open instead of closing.
@@ -127,7 +129,7 @@ $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 Ok "PostgreSQL folder: $PgRoot"
 
 if ($PgPort -eq 0) {
-  $PgPort = 5431
+  $PgPort = 5432
   $conf = Join-Path $PgRoot 'data\postgresql.conf'
   if (Test-Path $conf) {
     $line = Select-String -Path $conf -Pattern '^\s*port\s*=\s*(\d+)' | Select-Object -First 1
@@ -273,6 +275,7 @@ Write-Host "   Password : $AdminPassword"
 Write-Host '   Next time just double-click start-windows.bat'
 Write-Host ''
 
+if ($Unattended) { exit 0 }
 if (-not $NoStart) {
   $answer = Read-Host 'Start the app now? (Y/n)'
   if ($answer -eq '' -or $answer -match '^[Yy]') {

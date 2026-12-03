@@ -1,0 +1,63 @@
+services:
+  # Public HTTPS entry point. Caddy obtains and renews the Let's Encrypt
+  # certificate for N8N_DOMAIN automatically; ports 80 and 443 must be open and
+  # the DNS record must already point at this machine.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - N8N_DOMAIN=${N8N_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - n8n
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=${N8N_DOMAIN}
+      - N8N_PROTOCOL=https
+      # Must be the public URL, or n8n builds webhook URLs the app cannot reach.
+      - WEBHOOK_URL=https://${N8N_DOMAIN}/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_PROXY_HOPS=1
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Asia/Kolkata}
+      - TZ=${GENERIC_TIMEZONE:-Asia/Kolkata}
+      # Read by the "Call PaddleOCR" node as {{ $env.OCR_API_KEY }}.
+      - OCR_API_KEY=${OCR_API_KEY}
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+    expose:
+      - "5678"
+    depends_on:
+      paddleocr:
+        condition: service_healthy
+
+  # No published port: only n8n, on this internal network, can reach it.
+  paddleocr:
+    build: ./paddleocr-service
+    restart: unless-stopped
+    environment:
+      - OCR_API_KEY=${OCR_API_KEY}
+      - OCR_LANG=${OCR_LANG:-en}
+      - OCR_MAX_PAGES=${OCR_MAX_PAGES:-40}
+    volumes:
+      - paddle_models:/root/.paddlex
+    shm_size: "1gb"
+    # Uncomment only to curl the service from the host while debugging. It stays
+    # bound to localhost, so it is still not reachable from the internet.
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  n8n_data:
+  paddle_models:

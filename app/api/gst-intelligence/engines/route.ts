@@ -1,0 +1,41 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { crudContext, engineActor, resolveGstActor } from '@/lib/gst-intelligence/api-context'
+import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
+import { GST_SURFACES, runSurface, type GstSurface } from '@/lib/gst-intelligence/engines'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+/**
+ * The analytical surface dispatcher.
+ *
+ * Every purpose-built view in the module reads through this one route with
+ * `?surface=`. The engines are deterministic and read only the caller's own
+ * rows, so a view never computes a statutory number in the browser.
+ */
+export async function GET(request: NextRequest) {
+  const actor = await resolveGstActor(request)
+  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  await ensureGstSchema()
+
+  const searchParams = request.nextUrl.searchParams
+  const surface = (searchParams.get('surface') ?? '') as GstSurface
+
+  if (!GST_SURFACES.includes(surface)) {
+    return NextResponse.json({
+      error: `Unknown analytical surface "${surface}"`,
+      surfaces: GST_SURFACES,
+    }, { status: 404 })
+  }
+
+  const context = crudContext(actor, searchParams)
+
+  try {
+    const result = await runSurface(surface, engineActor(actor, context.companyId), searchParams)
+    return NextResponse.json({ surface, result })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'The engine could not complete'
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}

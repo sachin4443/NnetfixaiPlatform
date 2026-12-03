@@ -1,0 +1,413 @@
+{
+  "name": "NETFIX - Bank Statement OCR Gateway",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bank-upload",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a1f0c1e0-0001-4a10-9001-000000000001",
+      "name": "Receive PDF",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-1240, 240],
+      "webhookId": "bank-upload"
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "value": "={{ $json.body }}",
+        "type": "SHA256",
+        "dataPropertyName": "expected",
+        "encoding": "HEX"
+      },
+      "id": "a1f0c1e0-0002-4a10-9002-000000000002",
+      "name": "HMAC inbound",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [-1020, 240],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_NETFIX_HMAC_CREDENTIAL_ID",
+          "name": "NETFIX HMAC secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Constant-time compare without require('crypto').\nconst item = $input.first().json;\nconst a = String(item.expected || '');\nconst b = String((item.headers || {})['x-netfix-signature'] || '');\nlet diff = a.length ^ b.length;\nconst len = Math.max(a.length, b.length);\nfor (let i = 0; i < len; i++) {\n  diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);\n}\nreturn [{ json: { ...item, signatureValid: diff === 0 } }];"
+      },
+      "id": "a1f0c1e0-0003-4a10-9003-000000000003",
+      "name": "Compare signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-800, 240]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.signatureValid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "a1f0c1e0-0004-4a10-9004-000000000004",
+      "name": "Signature OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [-580, 240]
+    },
+    {
+      "parameters": {
+        "errorMessage": "Rejected: x-netfix-signature did not match the HMAC of the raw body. Check that N8N_WEBHOOK_SECRET equals the Crypto credential's Hmac Secret, and that Raw Body is enabled on the Webhook node."
+      },
+      "id": "a1f0c1e0-0005-4a10-9005-000000000005",
+      "name": "Reject bad signature",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [-360, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the signed payload and turn fileBase64 into binary for the extractor.\nconst item = $input.first().json;\nconst payload = JSON.parse(item.body);\n\nif (payload.mode !== 'extract-only' || payload.allowModel !== false) {\n  throw new Error('NETFIX sent mode=' + payload.mode + ' allowModel=' + payload.allowModel + '. Do not route this document to an LLM.');\n}\n\nif (!payload.fileBase64) {\n  throw new Error('The dispatch carried no fileBase64; the stored PDF may be missing.');\n}\n\nconst binary = await this.helpers.prepareBinaryData(\n  Buffer.from(payload.fileBase64, 'base64'),\n  'statement.pdf',\n  'application/pdf',\n);\n\nreturn [{\n  json: {\n    owner: payload.owner,\n    company: payload.company,\n    statement: payload.statement,\n    job: payload.job,\n  },\n  binary: { data: binary },\n}];"
+      },
+      "id": "a1f0c1e0-0006-4a10-9006-000000000006",
+      "name": "Decode payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-360, 160]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "a1f0c1e0-0007-4a10-9007-000000000007",
+      "name": "Extract PDF text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [-140, 160],
+      "notes": "Operation = Extract From PDF, Input Binary Field = data. Reads the PDF's existing text layer only; a scanned statement yields no text. For scans, deploy the PaddleOCR service in /ocr and replace this node with an HTTP Request to it."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn the extracted PDF text into NETFIX callback lines, then sign and send.\n// ADAPT THE REGEX to your bank's statement layout.\nconst meta = $('Decode payload').first().json;\nconst extracted = $input.first().json;\nconst text = String(extracted.text || '');\n\nif (!text.trim()) {\n  throw new Error('No text layer in this PDF - it is probably a scan. Deploy the PaddleOCR service in /ocr and swap the Extract PDF text node for it.');\n}\n\nconst DATE = '(\\\\d{4}-\\\\d{2}-\\\\d{2}|\\\\d{1,2}[/-]\\\\d{1,2}[/-]\\\\d{2,4})';\nconst AMOUNT = '(-?[\\\\d,]+\\\\.\\\\d{2})';\nconst pattern = new RegExp('^' + DATE + '\\\\s+(.*?)\\\\s+' + AMOUNT + '\\\\s*$');\n\nconst toIso = (raw) => {\n  const p = raw.split(/[/-]/).map(Number);\n  if (p.length !== 3 || p.some((n) => !Number.isFinite(n))) return null;\n  const pad = (n) => String(n).padStart(2, '0');\n  if (p[0] > 31) return `${p[0]}-${pad(p[1])}-${pad(p[2])}`;\n  const year = p[2] < 100 ? 2000 + p[2] : p[2];\n  return `${year}-${pad(p[1])}-${pad(p[0])}`;\n};\n\nconst lines = [];\nfor (const raw of text.split(/\\r?\\n/)) {\n  const line = raw.trim();\n  if (!line) continue;\n  const m = line.match(pattern);\n  if (!m) continue;\n  const date = toIso(m[1]);\n  if (!date) continue;\n  const narration = m[2].trim().slice(0, 600);\n  const amount = m[3].replace(/,/g, '');\n  if (!narration || !/^-?\\d{1,13}(\\.\\d{1,2})?$/.test(amount)) continue;\n  lines.push({ date, narration, amount });\n  if (lines.length === 1000) break;\n}\n\nif (!lines.length) {\n  throw new Error('No statement lines matched the parser regex. Adjust it for this bank layout, or the callback would be rejected with 400.');\n}\n\n// timestamp is generated NOW: the callback route rejects anything older than 5 minutes.\nconst body = JSON.stringify({\n  job: meta.job,\n  statement: meta.statement,\n  company: meta.company,\n  owner: meta.owner,\n  timestamp: new Date().toISOString(),\n  lines,\n});\n\nreturn [{ json: { body, lineCount: lines.length } }];"
+      },
+      "id": "a1f0c1e0-0008-4a10-9008-000000000008",
+      "name": "Build lines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [80, 160]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "value": "={{ $json.body }}",
+        "type": "SHA256",
+        "dataPropertyName": "signature",
+        "encoding": "HEX"
+      },
+      "id": "a1f0c1e0-0009-4a10-9009-000000000009",
+      "name": "HMAC outbound",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [300, 160],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_NETFIX_HMAC_CREDENTIAL_ID",
+          "name": "NETFIX HMAC secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-APP-URL/api/n8n/callback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-netfix-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "redirect": {
+            "redirect": false
+          },
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "a1f0c1e0-0010-4a10-9010-000000000010",
+      "name": "POST callback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 160],
+      "notes": "Body must stay 'raw' so the bytes sent are exactly the bytes that were signed. Replace YOUR-APP-URL with the deployment origin (APP_ORIGIN)."
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ping",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a1f0c1e0-0011-4a10-9011-000000000011",
+      "name": "Receive ping",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-1240, -240],
+      "webhookId": "ping"
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "value": "={{ $json.body }}",
+        "type": "SHA256",
+        "dataPropertyName": "expected",
+        "encoding": "HEX"
+      },
+      "id": "a1f0c1e0-0012-4a10-9012-000000000012",
+      "name": "HMAC inbound ping",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [-1020, -240],
+      "credentials": {
+        "crypto": {
+          "id": "REPLACE_WITH_NETFIX_HMAC_CREDENTIAL_ID",
+          "name": "NETFIX HMAC secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst a = String(item.expected || '');\nconst b = String((item.headers || {})['x-netfix-signature'] || '');\nlet diff = a.length ^ b.length;\nconst len = Math.max(a.length, b.length);\nfor (let i = 0; i < len; i++) {\n  diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);\n}\nlet payload = null;\ntry { payload = JSON.parse(item.body); } catch (e) { payload = null; }\nreturn [{ json: { signatureValid: diff === 0, payload } }];"
+      },
+      "id": "a1f0c1e0-0013-4a10-9013-000000000013",
+      "name": "Compare signature ping",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-800, -240]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.signatureValid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "a1f0c1e0-0014-4a10-9014-000000000014",
+      "name": "Ping signature OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [-580, -240]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, provider: $json.payload.provider, nonce: $json.payload.nonce }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1f0c1e0-0015-4a10-9015-000000000015",
+      "name": "Respond ping",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [-360, -320],
+      "notes": "NETFIX requires ok:true plus the provider and nonce echoed back unchanged."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'signature mismatch' }) }}",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "a1f0c1e0-0016-4a10-9016-000000000016",
+      "name": "Respond ping 403",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [-360, -160]
+    }
+  ],
+  "connections": {
+    "Receive PDF": {
+      "main": [
+        [
+          {
+            "node": "HMAC inbound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC inbound": {
+      "main": [
+        [
+          {
+            "node": "Compare signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare signature": {
+      "main": [
+        [
+          {
+            "node": "Signature OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature OK?": {
+      "main": [
+        [
+          {
+            "node": "Decode payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject bad signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decode payload": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF text": {
+      "main": [
+        [
+          {
+            "node": "Build lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build lines": {
+      "main": [
+        [
+          {
+            "node": "HMAC outbound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC outbound": {
+      "main": [
+        [
+          {
+            "node": "POST callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive ping": {
+      "main": [
+        [
+          {
+            "node": "HMAC inbound ping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC inbound ping": {
+      "main": [
+        [
+          {
+            "node": "Compare signature ping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare signature ping": {
+      "main": [
+        [
+          {
+            "node": "Ping signature OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping signature OK?": {
+      "main": [
+        [
+          {
+            "node": "Respond ping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond ping 403",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

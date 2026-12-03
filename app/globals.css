@@ -1,0 +1,442 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@xyflow/react/dist/style.css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), 'Geist Mono', ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-heading: var(--heading);
+  --color-gloss: var(--gloss);
+  --color-gloss-strong: var(--gloss-strong);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 8px);
+  --radius-4xl: calc(var(--radius) + 12px);
+}
+
+/* Light blue glossy · azure */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: oklch(0.976 0.009 236);
+  --foreground: oklch(0.31 0.075 253);
+  --heading: oklch(0.44 0.145 258);
+  --card: oklch(0.997 0.002 236);
+  --card-foreground: oklch(0.31 0.075 253);
+  --popover: oklch(0.997 0.002 236);
+  --popover-foreground: oklch(0.31 0.075 253);
+  --primary: oklch(0.55 0.185 258);
+  --primary-foreground: oklch(0.995 0.002 236);
+  --secondary: oklch(0.945 0.028 240);
+  --secondary-foreground: oklch(0.38 0.115 256);
+  --muted: oklch(0.955 0.02 238);
+  --muted-foreground: oklch(0.53 0.05 250);
+  --accent: oklch(0.93 0.042 243);
+  --accent-foreground: oklch(0.38 0.13 257);
+  --destructive: oklch(0.58 0.21 25);
+  --border: oklch(0.905 0.035 240);
+  --input: oklch(0.9 0.04 241);
+  --ring: oklch(0.63 0.15 256);
+  --gloss: oklch(1 0 0 / 72%);
+  --gloss-strong: oklch(1 0 0 / 92%);
+  --chart-1: oklch(0.55 0.185 258);
+  --chart-2: oklch(0.63 0.15 256);
+  --chart-3: oklch(0.71 0.115 250);
+  --chart-4: oklch(0.8 0.075 244);
+  --chart-5: oklch(0.88 0.042 240);
+  --sidebar: oklch(0.968 0.016 238);
+  --sidebar-foreground: oklch(0.31 0.075 253);
+  --sidebar-primary: oklch(0.55 0.185 258);
+  --sidebar-primary-foreground: oklch(0.995 0.002 236);
+  --sidebar-accent: oklch(0.93 0.042 243);
+  --sidebar-accent-foreground: oklch(0.38 0.13 257);
+  --sidebar-border: oklch(0.905 0.035 240);
+  --sidebar-ring: oklch(0.63 0.15 256);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.19 0.035 255);
+  --foreground: oklch(0.95 0.012 240);
+  --heading: oklch(0.83 0.09 245);
+  --card: oklch(0.235 0.04 255);
+  --card-foreground: oklch(0.95 0.012 240);
+  --popover: oklch(0.235 0.04 255);
+  --popover-foreground: oklch(0.95 0.012 240);
+  --primary: oklch(0.68 0.145 253);
+  --primary-foreground: oklch(0.19 0.035 255);
+  --secondary: oklch(0.29 0.045 255);
+  --secondary-foreground: oklch(0.95 0.012 240);
+  --muted: oklch(0.29 0.045 255);
+  --muted-foreground: oklch(0.74 0.035 248);
+  --accent: oklch(0.32 0.06 254);
+  --accent-foreground: oklch(0.96 0.012 240);
+  --destructive: oklch(0.7 0.19 22);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.68 0.145 253);
+  --gloss: oklch(1 0 0 / 8%);
+  --gloss-strong: oklch(1 0 0 / 14%);
+  --chart-1: oklch(0.68 0.145 253);
+  --chart-2: oklch(0.75 0.115 250);
+  --chart-3: oklch(0.82 0.085 246);
+  --chart-4: oklch(0.6 0.13 256);
+  --chart-5: oklch(0.5 0.14 258);
+  --sidebar: oklch(0.215 0.038 255);
+  --sidebar-foreground: oklch(0.95 0.012 240);
+  --sidebar-primary: oklch(0.68 0.145 253);
+  --sidebar-primary-foreground: oklch(0.19 0.035 255);
+  --sidebar-accent: oklch(0.32 0.06 254);
+  --sidebar-accent-foreground: oklch(0.96 0.012 240);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.68 0.145 253);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    background: var(--background);
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+    /* Fixed azure wash so the light blue reads as depth, not flat fill. */
+    background-image:
+      radial-gradient(90rem 45rem at 12% -10%, oklch(0.93 0.05 240 / 70%), transparent 60%),
+      radial-gradient(70rem 40rem at 100% 0%, oklch(0.94 0.045 232 / 55%), transparent 55%);
+    background-attachment: fixed;
+    line-height: 1.5;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    color: var(--heading);
+    letter-spacing: -0.02em;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+  Compatibility layer: earlier modules were written with hardcoded navy/cyan/slate
+  utilities. Unlayered rules here outrank Tailwind's utilities layer, and `~=`
+  matches only exact class tokens so `hover:` variants keep their own behavior.
+*/
+/* Titles and strong labels keep the azure heading colour; body text stays ink. */
+.app-shell [class~='text-[#102d4b]'],
+.app-shell [class~='text-[#08233f]'],
+.app-shell [class~='text-slate-900'],
+.app-shell [class~='text-slate-800'],
+.app-shell [class~='text-cyan-500'],
+.app-shell [class~='text-cyan-600'],
+.app-shell [class~='text-cyan-700'],
+.app-shell [class~='text-cyan-800'],
+.app-shell [class~='text-cyan-900'],
+.app-shell [class~='text-sky-800'],
+.app-shell [class~='text-sky-950'],
+.app-shell [class~='text-blue-600'] {
+  color: var(--heading);
+}
+
+.app-shell [class~='text-[#173a5b]'],
+.app-shell [class~='text-slate-700'] {
+  color: var(--foreground);
+}
+
+.app-shell [class~='text-slate-600'],
+.app-shell [class~='text-slate-500'],
+.app-shell [class~='text-slate-400'] {
+  color: var(--muted-foreground);
+}
+
+.app-shell [class~='text-slate-300'],
+.app-shell [class~='text-cyan-300'] {
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+.app-shell [class~='text-white'] {
+  color: var(--primary-foreground);
+}
+
+.app-shell [class~='bg-white'],
+.app-shell [class~='bg-white/90'],
+.app-shell [class~='bg-white/80'] {
+  background-color: var(--card);
+}
+
+.app-shell [class~='bg-[#f8fbfd]'],
+.app-shell [class~='bg-[#f5f9fc]'],
+.app-shell [class~='bg-[#d9eff5]'],
+.app-shell [class~='bg-slate-50'],
+.app-shell [class~='bg-slate-50/70'],
+.app-shell [class~='bg-slate-50/60'],
+.app-shell [class~='bg-slate-100'],
+.app-shell [class~='bg-cyan-50'],
+.app-shell [class~='bg-cyan-50/40'],
+.app-shell [class~='bg-cyan-50/50'],
+.app-shell [class~='bg-cyan-50/60'],
+.app-shell [class~='bg-cyan-100'],
+.app-shell [class~='bg-sky-50'],
+.app-shell [class~='bg-sky-50/70'],
+.app-shell [class~='bg-blue-50'] {
+  background-color: var(--muted);
+}
+
+.app-shell [class~='bg-[#08233f]'],
+.app-shell [class~='bg-[#102d4b]'],
+.app-shell [class~='bg-[#123858]'],
+.app-shell [class~='bg-[#173f66]'],
+.app-shell [class~='bg-cyan-500'],
+.app-shell [class~='bg-cyan-600'],
+.app-shell [class~='bg-cyan-700'] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.app-shell [class~='border-slate-50'],
+.app-shell [class~='border-slate-100'],
+.app-shell [class~='border-slate-200'],
+.app-shell [class~='border-slate-200/80'],
+.app-shell [class~='border-slate-300'],
+.app-shell [class~='border-cyan-100'],
+.app-shell [class~='border-cyan-200'],
+.app-shell [class~='border-cyan-300'],
+.app-shell [class~='border-cyan-400/10'],
+.app-shell [class~='border-sky-200'] {
+  border-color: var(--border);
+}
+
+.app-shell [class~='border-cyan-400'],
+.app-shell [class~='border-cyan-500'] {
+  border-color: var(--primary);
+}
+
+.app-shell [class~='ring-slate-200'],
+.app-shell [class~='ring-cyan-500/10'] {
+  --tw-ring-color: var(--border);
+}
+
+.app-shell [class~='rounded-2xl'] {
+  border-radius: calc(var(--radius) + 4px);
+}
+
+.app-shell [class^='shadow-[0_'],
+.app-shell [class*=' shadow-[0_'] {
+  box-shadow:
+    0 1px 2px oklch(0.4 0.08 255 / 6%),
+    0 14px 32px -20px oklch(0.45 0.13 258 / 45%);
+}
+
+/*
+  Glossy finish: panels get a top-lit sheen and an inner highlight, primary
+  buttons a blue gradient with a glass edge. Structure, spacing and menus are
+  untouched — only paint changes.
+*/
+.app-shell [class~='bg-white'][class~='rounded-2xl'],
+.app-shell [class~='bg-white'][class~='rounded-xl'],
+.app-shell [class~='bg-card'][class~='rounded-2xl'],
+.app-shell [class~='bg-card'][class~='rounded-xl'] {
+  background-image: linear-gradient(178deg, var(--gloss-strong), var(--gloss) 34%, transparent 72%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 85%),
+    0 1px 2px oklch(0.4 0.08 255 / 6%),
+    0 18px 38px -24px oklch(0.45 0.13 258 / 50%);
+}
+
+.app-shell aside[class~='bg-sidebar'] {
+  background-image: linear-gradient(180deg, oklch(0.99 0.006 236 / 96%), var(--sidebar) 42%, oklch(0.945 0.03 240 / 96%));
+  box-shadow: inset -1px 0 0 oklch(1 0 0 / 70%);
+  backdrop-filter: blur(10px);
+}
+
+.app-shell header[class~='sticky'] {
+  background-image: linear-gradient(180deg, oklch(0.995 0.004 236 / 94%), oklch(0.965 0.017 238 / 86%));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 85%),
+    0 10px 26px -22px oklch(0.45 0.13 258 / 70%);
+}
+
+.app-shell [class~='bg-primary'],
+.app-shell button[class~='bg-\[\#08233f\]'] {
+  background-image: linear-gradient(180deg, oklch(0.63 0.16 256), var(--primary) 52%, oklch(0.49 0.19 260));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 30%),
+    inset 0 -1px 0 oklch(0.32 0.13 262 / 45%),
+    0 10px 22px -12px oklch(0.5 0.19 259 / 80%);
+}
+
+.app-shell [class~='bg-primary']:hover,
+.app-shell button[class~='bg-\[\#08233f\]']:hover {
+  filter: brightness(1.07) saturate(1.04);
+}
+
+.app-shell [class~='bg-primary']:active,
+.app-shell button[class~='bg-\[\#08233f\]']:active {
+  filter: brightness(0.95);
+  box-shadow:
+    inset 0 2px 5px oklch(0.3 0.12 262 / 40%),
+    0 1px 2px oklch(0.4 0.08 255 / 10%);
+}
+
+.app-shell [class~='hover:-translate-y-0.5']:hover {
+  translate: none;
+}
+
+/* Gradient stops written with the old navy/cyan hexes follow the blue scale. */
+.app-shell [class~='from-[#173e61]'] {
+  --tw-gradient-from: oklch(0.62 0.16 256);
+}
+
+.app-shell [class~='to-[#08233f]'] {
+  --tw-gradient-to: oklch(0.47 0.19 260);
+}
+
+.app-shell [class~='from-cyan-600'] {
+  --tw-gradient-from: oklch(0.55 0.185 258);
+}
+
+.app-shell [class~='to-cyan-400'],
+.app-shell [class~='group-hover:to-cyan-500']:hover {
+  --tw-gradient-to: oklch(0.72 0.13 250);
+}
+
+.app-shell [class~='group-hover:from-[#08233f]']:hover {
+  --tw-gradient-from: oklch(0.42 0.19 262);
+}
+
+.app-shell [class~='to-cyan-50'] {
+  --tw-gradient-to: oklch(0.96 0.03 240);
+}
+
+.app-shell [class~='hover:bg-slate-50']:hover,
+.app-shell [class~='hover:bg-slate-100']:hover,
+.app-shell [class~='hover:bg-cyan-50']:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.app-shell [class~='hover:bg-cyan-700']:hover,
+.app-shell [class~='hover:bg-[#123858]']:hover,
+.app-shell [class~='hover:bg-[#173f66]']:hover {
+  background-color: color-mix(in oklch, var(--primary) 90%, transparent);
+}
+
+.app-shell [class~='hover:text-[#102d4b]']:hover,
+.app-shell [class~='hover:text-cyan-700']:hover {
+  color: var(--foreground);
+}
+
+.app-shell [class~='text-[9px]'],
+.app-shell [class~='text-[10px]'] {
+  font-size: 0.6875rem;
+}
+
+.app-shell [class~='text-[11px]'] {
+  font-size: 0.75rem;
+}
+
+.app-shell input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.app-shell select,
+.app-shell textarea {
+  border-color: var(--input);
+  background-color: var(--background);
+  color: var(--foreground);
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.app-shell input:focus-visible,
+.app-shell select:focus-visible,
+.app-shell textarea:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 40%, transparent);
+}
+
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+@media print {
+  .organisation-report {
+    position: relative;
+    max-width: none !important;
+    padding: 18px !important;
+    background: white !important;
+    color: #18181b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report-watermark::after {
+    position: fixed;
+    z-index: 0;
+    top: 42%;
+    left: 10%;
+    width: 80%;
+    color: rgb(24 24 27 / 7%);
+    content: 'NETFIX AI · CONFIDENTIAL';
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-align: center;
+    transform: rotate(-28deg);
+    pointer-events: none;
+  }
+  .organisation-report section,
+  .organisation-report > div,
+  .organisation-report .rounded-2xl {
+    break-inside: avoid;
+  }
+  .organisation-report table {
+    font-size: 9pt;
+  }
+}

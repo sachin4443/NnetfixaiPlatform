@@ -1,0 +1,221 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import useSWR from 'swr'
+import { Building2, MapPin, ReceiptIndianRupee } from 'lucide-react'
+import { GST_MENU_VIEWS, GST_MENUS } from '@/lib/gst-intelligence/constants'
+import type { CommandInsights } from '@/lib/gst-intelligence/engines'
+import { menuByView, resolveTarget } from './menu-map'
+import { RecordGrid, type Lookups } from './record-grid'
+import { ErrorNotice, Loading, inputClass } from './primitives'
+import { CommandView } from './views/command-view'
+import { EngineView } from './views/engine-view'
+import { HistoricalView } from './views/historical-view'
+import { JurisdictionView } from './views/jurisdiction-view'
+import { ResearchView } from './views/research-view'
+import { CalculatorView } from './views/calculator-view'
+import { ReturnsView } from './views/returns-view'
+import { NoticeView } from './views/notice-view'
+import { AppealView } from './views/appeal-view'
+import { UpdatesView } from './views/updates-view'
+import { CertificationView } from './views/certification-view'
+import { McpView } from './views/mcp-view'
+import { AuditView } from './views/audit-view'
+import { ConfigView } from './views/config-view'
+
+export function isGstIntelligenceView(view: string): boolean {
+  return GST_MENU_VIEWS.includes(view)
+}
+
+type Bootstrap = {
+  companies: { id: string; name: string; gstin: string | null }[]
+  jurisdictions: { code: string; name: string; type: string }[]
+  statutoryJurisdictions: { code: string; name: string; type: string }[]
+  selectedCompanyId: string | null
+  selectedJurisdictionCode: string | null
+  lookups: Lookups
+  insights: CommandInsights
+  counts: Record<string, number>
+  engineConfig: Record<string, unknown>
+  agents: { key: string; name: string; focus: string }[]
+  mcpTools: Record<string, unknown>[]
+}
+
+const fetcher = (url: string) => fetch(url).then((response) => response.json().then((body) => {
+  if (!response.ok) throw new Error(body?.error ?? 'Request failed')
+  return body
+}))
+
+/**
+ * The GST Intelligence workspace shell.
+ *
+ * One bootstrap call loads the companies, the statutory jurisdictions, the
+ * reference lookups and the live command insights; every submenu then renders
+ * either the generic record grid or its purpose-built analytical view against
+ * that same company and jurisdiction scope.
+ */
+export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
+  view: string
+  onNavigate: (label: string) => void
+  onNotice: (message: string) => void
+}) {
+  const menu = menuByView(view)
+  const [submenu, setSubmenu] = useState<string>(menu.submenus[0] ?? '')
+  const [companyId, setCompanyId] = useState<string | null>(null)
+  const [jurisdictionCode, setJurisdictionCode] = useState<string | null>(null)
+  const [bootstrapped, setBootstrapped] = useState(false)
+
+  const scope = useMemo(() => {
+    const params = new URLSearchParams()
+    if (companyId) params.set('companyId', companyId)
+    if (jurisdictionCode) params.set('jurisdictionCode', jurisdictionCode)
+    const query = params.toString()
+    return query ? `?${query}` : ''
+  }, [companyId, jurisdictionCode])
+
+  const { data, error, isLoading, mutate } = useSWR<Bootstrap>(`/api/gst-intelligence/bootstrap${scope}`, fetcher)
+
+  // Adopt the server's remembered scope once, then let the user drive it.
+  useEffect(() => {
+    if (!data || bootstrapped) return
+    setCompanyId(data.selectedCompanyId)
+    setJurisdictionCode(data.selectedJurisdictionCode)
+    setBootstrapped(true)
+  }, [data, bootstrapped])
+
+  useEffect(() => {
+    setSubmenu(menu.submenus[0] ?? '')
+  }, [menu])
+
+  const refresh = useCallback(() => { void mutate() }, [mutate])
+  const target = useMemo(() => resolveTarget(menu.view, submenu), [menu.view, submenu])
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9">
+        <ErrorNotice message={error instanceof Error ? error.message : 'The GST workspace could not load'} onRetry={refresh} />
+      </div>
+    )
+  }
+
+  if (isLoading || !data) {
+    return (
+      <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9">
+        <Loading label="Loading the GST Intelligence workspace" />
+      </div>
+    )
+  }
+
+  const shared = {
+    companyId,
+    jurisdictionCode,
+    lookups: data.lookups,
+    insights: data.insights,
+    counts: data.counts,
+    engineConfig: data.engineConfig,
+    agents: data.agents,
+    mcpTools: data.mcpTools,
+    jurisdictions: data.statutoryJurisdictions,
+    scope,
+    onNotice,
+    onNavigate,
+    onRefresh: refresh,
+  }
+
+  return (
+    <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9">
+      <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+            <ReceiptIndianRupee className="size-3.5" />
+            Menu {menu.id} · {menu.view}
+          </div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.04em] text-[#102d4b] sm:text-[30px]">
+            {menu.view}<span className="text-cyan-500">.</span>
+          </h1>
+          <p className="mt-1 max-w-3xl text-[13px] leading-5 text-slate-500">{menu.description}</p>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="flex flex-col gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            <span className="flex items-center gap-1.5"><Building2 className="size-3" />Company</span>
+            <select
+              value={companyId ?? ''}
+              onChange={(event) => { setCompanyId(event.target.value || null); setBootstrapped(true) }}
+              className={`${inputClass} w-full sm:w-60`}
+            >
+              <option value="">All companies</option>
+              {data.companies.map((company) => (
+                <option key={company.id} value={company.id}>{company.name}{company.gstin ? ` · ${company.gstin}` : ''}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+            <span className="flex items-center gap-1.5"><MapPin className="size-3" />Jurisdiction</span>
+            <select
+              value={jurisdictionCode ?? ''}
+              onChange={(event) => { setJurisdictionCode(event.target.value || null); setBootstrapped(true) }}
+              className={`${inputClass} w-full sm:w-56`}
+            >
+              <option value="">All jurisdictions</option>
+              {data.statutoryJurisdictions.map((jurisdiction) => (
+                <option key={jurisdiction.code} value={jurisdiction.code}>{jurisdiction.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <nav aria-label={`${menu.view} submenus`} className="mb-5 flex flex-wrap gap-1.5 border-b border-slate-200 pb-3">
+        {menu.submenus.map((item) => (
+          <button
+            key={item}
+            onClick={() => setSubmenu(item)}
+            aria-current={item === submenu ? 'page' : undefined}
+            className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${item === submenu ? 'bg-[#08233f] text-white' : 'border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-[#102d4b]'}`}
+          >
+            {item}
+          </button>
+        ))}
+      </nav>
+
+      {target.kind === 'entity' && (
+        <RecordGrid entities={target.entities} companyId={companyId} jurisdictionCode={jurisdictionCode} lookups={data.lookups} onNotice={onNotice} />
+      )}
+
+      {target.kind === 'view' && target.view === 'command' && <CommandView {...shared} />}
+      {target.kind === 'view' && target.view !== 'command' && (() => {
+        const viewProps = { ...shared, panel: target.panel, entities: target.entities }
+        switch (target.view) {
+          case 'engine': return <EngineView {...viewProps} />
+          case 'historical': return <HistoricalView {...viewProps} />
+          case 'jurisdiction': return <JurisdictionView {...viewProps} />
+          case 'research': return <ResearchView {...viewProps} />
+          case 'calculator': return <CalculatorView {...viewProps} />
+          case 'returns': return <ReturnsView {...viewProps} />
+          case 'notice': return <NoticeView {...viewProps} />
+          case 'appeal': return <AppealView {...viewProps} />
+          case 'updates': return <UpdatesView {...viewProps} />
+          case 'certification': return <CertificationView {...viewProps} />
+          case 'mcp': return <McpView {...viewProps} />
+          case 'audit': return <AuditView {...viewProps} />
+          case 'config': return <ConfigView {...viewProps} />
+          default: return null
+        }
+      })()}
+
+      {target.kind === 'empty' && (
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center">
+          <p className="text-sm font-bold text-[#102d4b]">{submenu}</p>
+          <p className="mx-auto mt-2 max-w-xl text-[11px] leading-5 text-slate-500">
+            This submenu has no records or engine surface of its own yet. Choose another submenu, or open
+            {' '}
+            <button onClick={() => onNavigate(GST_MENUS[14]!.view)} className="font-semibold text-primary underline-offset-2 hover:underline">Engine Configuration</button>
+            {' '}to see how the module is wired.
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

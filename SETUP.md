@@ -174,6 +174,6 @@ Changing your password later is the same command with `--password`.
 
 ## Current access state
 
-- Administrator login is created by `pnpm db:seed`: `ssharma7650@gmail.com` /
-  `Admin@123`. Change the password after the first sign-in with
+- Administrator login is created by `pnpm db:seed`: `manjesh3@gmail.com` /
+  `vohm@123` (Administrator `grk@marggroup.com` is added by setup). Change the password after the first sign-in with
   `pnpm db:reset-password -- --password='...'`.

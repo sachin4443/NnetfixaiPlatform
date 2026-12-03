@@ -1,5 +1,4 @@
 import { PDFParse } from "pdf-parse";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { requireApiUser } from "@/lib/require-api-user";
 import { mask } from "@/lib/finance-engine";
@@ -16,6 +15,7 @@ export async function POST(req: Request) {
   const buf = new Uint8Array(await file.arrayBuffer());
   if (Buffer.from(buf.subarray(0, 5)).toString() !== "%PDF-")
     return new Response(null, { status: 400 });
+  const { createRequire } = process.getBuiltinModule("node:module");
   const resolve = createRequire(`${process.cwd()}/package.json`);
   PDFParse.setWorker(
     pathToFileURL(

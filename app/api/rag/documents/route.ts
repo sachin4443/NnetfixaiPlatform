@@ -2,7 +2,6 @@ import { embedMany } from 'ai'
 import { put, del } from '@/lib/storage'
 import mammoth from 'mammoth'
 import { PDFParse } from 'pdf-parse'
-import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -13,8 +12,10 @@ import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 export const runtime = 'nodejs'
 const MAX_BYTES = 4 * 1024 * 1024
 const MODEL = 'openai/text-embedding-3-small'
-const require = createRequire(`${process.cwd()}/package.json`)
-const pdfParseRequire = createRequire(require.resolve('pdf-parse'))
+// process.getBuiltinModule keeps bundlers (Turbopack and webpack) from rewriting createRequire.
+const { createRequire } = process.getBuiltinModule('node:module')
+const rootRequire = createRequire(`${process.cwd()}/package.json`)
+const pdfParseRequire = createRequire(rootRequire.resolve('pdf-parse'))
 const pdfWorkerUrl = pathToFileURL(pdfParseRequire.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href
 
 async function getUserId(request: Request) {

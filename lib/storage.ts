@@ -53,7 +53,7 @@ export type GetResult = {
 type Meta = { contentType: string; etag: string; size: number; uploadedAt: string }
 
 export function storageRoot(): string {
-  return path.resolve(process.env.STORAGE_DIR?.trim() || path.join(process.cwd(), 'storage'))
+  return path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_DIR?.trim() || path.join(process.cwd(), 'storage'))
 }
 
 /** Accepts a pathname or a legacy Vercel Blob URL and returns the normalized pathname. */
@@ -73,7 +73,7 @@ export function toPathname(urlOrPathname: string): string {
 
 function resolveSafe(pathname: string): string {
   const root = storageRoot()
-  const full = path.resolve(root, pathname)
+  const full = path.resolve(/*turbopackIgnore: true*/ root, pathname)
   if (full !== root && !full.startsWith(root + path.sep)) throw new Error('Invalid storage pathname.')
   if (full.endsWith('.meta.json')) throw new Error('Invalid storage pathname.')
   return full
@@ -98,7 +98,7 @@ async function toBuffer(body: PutBody): Promise<Buffer> {
 
 async function exists(file: string): Promise<boolean> {
   try {
-    await stat(file)
+    await stat(/*turbopackIgnore: true*/ file)
     return true
   } catch {
     return false
@@ -107,7 +107,7 @@ async function exists(file: string): Promise<boolean> {
 
 async function readMeta(file: string): Promise<Meta | null> {
   try {
-    return JSON.parse(await readFile(`${file}.meta.json`, 'utf8')) as Meta
+    return JSON.parse(await readFile(/*turbopackIgnore: true*/ `${file}.meta.json`, 'utf8')) as Meta
   } catch {
     return null
   }
@@ -122,15 +122,15 @@ export async function put(pathname: string, body: PutBody, options: PutOptions =
   const buffer = await toBuffer(body)
   const contentType =
     options.contentType || (typeof body === 'object' && 'type' in body && (body as Blob).type) || 'application/octet-stream'
-  await mkdir(path.dirname(file), { recursive: true })
-  await writeFile(file, buffer)
+  await mkdir(/*turbopackIgnore: true*/ path.dirname(file), { recursive: true })
+  await writeFile(/*turbopackIgnore: true*/ file, buffer)
   const meta: Meta = {
     contentType,
     etag: `"${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}"`,
     size: buffer.length,
     uploadedAt: new Date().toISOString(),
   }
-  await writeFile(`${file}.meta.json`, JSON.stringify(meta))
+  await writeFile(/*turbopackIgnore: true*/ `${file}.meta.json`, JSON.stringify(meta))
   return { url: finalPathname, pathname: finalPathname, contentType, size: buffer.length }
 }
 
@@ -139,7 +139,7 @@ export async function head(urlOrPathname: string): Promise<StoredBlobInfo | null
   const file = resolveSafe(pathname)
   let info
   try {
-    info = await stat(file)
+    info = await stat(/*turbopackIgnore: true*/ file)
   } catch {
     return null
   }
@@ -164,14 +164,14 @@ export async function get(
   if (options.ifNoneMatch && options.ifNoneMatch === blob.etag) {
     return { statusCode: 304, stream: null, blob }
   }
-  const nodeStream = createReadStream(resolveSafe(blob.pathname))
+  const nodeStream = createReadStream(/*turbopackIgnore: true*/ resolveSafe(blob.pathname))
   return { statusCode: 200, stream: Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>, blob }
 }
 
 /** Reads a stored file fully into memory; null when it does not exist. */
 export async function readBuffer(urlOrPathname: string): Promise<Buffer | null> {
   try {
-    return await readFile(resolveSafe(toPathname(urlOrPathname)))
+    return await readFile(/*turbopackIgnore: true*/ resolveSafe(toPathname(urlOrPathname)))
   } catch {
     return null
   }
@@ -187,7 +187,7 @@ export async function del(urlOrPathname: string | string[]): Promise<void> {
   const items = Array.isArray(urlOrPathname) ? urlOrPathname : [urlOrPathname]
   for (const item of items) {
     const file = resolveSafe(toPathname(item))
-    await rm(file, { force: true })
-    await rm(`${file}.meta.json`, { force: true })
+    await rm(/*turbopackIgnore: true*/ file, { force: true })
+    await rm(/*turbopackIgnore: true*/ `${file}.meta.json`, { force: true })
   }
 }

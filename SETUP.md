@@ -54,6 +54,10 @@ Renames the existing admin account in place (all its data stays), sets the new
 password, signs out old sessions, updates `INITIAL_ADMIN_EMAIL`, `ADMIN_EMAIL`
 and `ADMIN_PASSWORD` in `.env.local`, and restarts the VantaCoreAI service.
 
+The two standard logins (Super administrator `manjesh3@gmail.com`, Administrator
+`grk@marggroup.com`) are set in one go with **`setup-logins.bat`**. Other extra
+logins: `node scripts/set-user.mjs --email=... --password=... --role=Administrator`.
+
 ## 0b. Manual quick start (local PostgreSQL)
 
 Requirements: Node.js 20+, pnpm, PostgreSQL 14+ with the **pgvector** extension
@@ -65,7 +69,7 @@ Requirements: Node.js 20+, pnpm, PostgreSQL 14+ with the **pgvector** extension
    (`@` in the password must be written as `%40`). Set a long random `BETTER_AUTH_SECRET`.
 3. `pnpm install`
 4. `pnpm db:setup` — creates all tables (`db/migrations/*.sql`) and seeds the admin:
-   **ssharma7650@gmail.com / Admin@123**
+   **manjesh3@gmail.com / vohm@123**
 5. `pnpm dev` → http://localhost:3000 (production: `pnpm build && pnpm start`)
 
 | Command | What it does |

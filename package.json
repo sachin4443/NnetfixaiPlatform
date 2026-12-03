@@ -11,7 +11,8 @@
     "db:seed": "node scripts/db-seed.mjs",
     "db:setup": "node scripts/db-migrate.mjs && node scripts/db-seed.mjs",
     "db:reset-password": "node scripts/reset-admin-password.mjs",
-    "admin:change": "node scripts/change-admin.mjs"
+    "admin:change": "node scripts/change-admin.mjs",
+    "user:set": "node scripts/set-user.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

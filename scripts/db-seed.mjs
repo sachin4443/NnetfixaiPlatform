@@ -3,7 +3,7 @@
  *
  *   pnpm db:seed
  *
- * Defaults: ssharma7650@gmail.com / Admin@123 (override with ADMIN_EMAIL,
+ * Defaults: manjesh3@gmail.com / vohm@123 (override with ADMIN_EMAIL,
  * ADMIN_PASSWORD, ADMIN_NAME in .env.local or on the command line).
  *
  * Idempotent: if the admin already exists its password is reset to the seed
@@ -21,9 +21,9 @@ import { hashPassword } from 'better-auth/crypto'
 import { loadEnv, requireDatabaseUrl } from './_env.mjs'
 
 loadEnv()
-const email = (process.env.ADMIN_EMAIL || process.env.INITIAL_ADMIN_EMAIL || 'ssharma7650@gmail.com').trim().toLowerCase()
-const password = process.env.ADMIN_PASSWORD || 'Admin@123'
-const name = process.env.ADMIN_NAME || 'Administrator'
+const email = (process.env.ADMIN_EMAIL || process.env.INITIAL_ADMIN_EMAIL || 'manjesh3@gmail.com').trim().toLowerCase()
+const password = process.env.ADMIN_PASSWORD || 'vohm@123'
+const name = process.env.ADMIN_NAME || 'Super Administrator'
 const adoptExisting = process.argv.includes('--adopt-existing')
 // --if-missing: only create the admin when it does not exist; never reset an existing password.
 const ifMissing = process.argv.includes('--if-missing')

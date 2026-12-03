@@ -746,8 +746,11 @@ Write-Host '==================================================' -ForegroundColor
 Write-Host '   DEPLOYMENT COMPLETE' -ForegroundColor Green
 Write-Host '==================================================' -ForegroundColor Green
 if ($hasCert) { Write-Host "   URL      : https://$Domain" } else { Write-Host "   URL      : http://$Domain  (https pending)" }
-Write-Host '   Email    : ssharma7650@gmail.com'
-Write-Host '   Password : Admin@123'
+$adminLogin = 'see ADMIN_EMAIL in .env.local'
+$envText = [IO.File]::ReadAllText((Join-Path $ProjectRoot '.env.local'))
+$m = [Regex]::Match($envText, '(?m)^ADMIN_EMAIL=(.*?)\r?$')
+if ($m.Success) { $adminLogin = $m.Groups[1].Value.Trim() }
+Write-Host "   Admin    : $adminLogin  (change with change-admin.bat)"
 Write-Host "   App      : $ServiceId ($mode)  logs: $logDir"
 Write-Host "   Files    : $DataDir\storage"
 Write-Host "   Log      : $($script:deployLog)"

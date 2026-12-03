@@ -13,7 +13,8 @@
     4. Database "NetfixAiNewSoft" + CREATE EXTENSION vector
     5. .env.local (DATABASE_URL, random BETTER_AUTH_SECRET, admin email)
     6. pnpm install
-    7. pnpm db:migrate + admin ssharma7650@gmail.com / Admin@123 (only if missing)
+    7. pnpm db:migrate + admin login from .env.local (default manjesh3@gmail.com /
+       vohm@123), plus Administrator grk@marggroup.com, created only if missing
     8. optionally starts the app at http://localhost:3000
 
   Optional parameters (defaults match this project):
@@ -28,8 +29,10 @@ param(
   [string]$PgPassword = 'root@123',
   [string]$DbName = 'NetfixAiNewSoft',
   [string]$PgVectorVersion = '0.8.7',
-  [string]$AdminEmail = 'ssharma7650@gmail.com',
-  [string]$AdminPassword = 'Admin@123',
+  [string]$AdminEmail = 'manjesh3@gmail.com',
+  [string]$AdminPassword = 'vohm@123',
+  [string]$Admin2Email = 'grk@marggroup.com',
+  [string]$Admin2Password = 'Superadmin123',
   [switch]$NoStart,
   # Used by deploy-iis.ps1: no questions, return to the caller when done.
   [switch]$Unattended
@@ -276,6 +279,16 @@ if (-not (Test-Path $envFile)) {
   $current = $current -replace '(?m)^DATABASE_URL=.*$', "DATABASE_URL=$databaseUrl"
   [IO.File]::WriteAllText($envFile, $current, (New-Object Text.UTF8Encoding($false)))
   Ok '.env.local already exists - only DATABASE_URL was updated'
+  # Keep the admin login that is already configured (e.g. after change-admin.bat)
+  # unless -AdminEmail / -AdminPassword were given explicitly.
+  if (-not $PSBoundParameters.ContainsKey('AdminEmail')) {
+    $m = [Regex]::Match($current, '(?m)^ADMIN_EMAIL=(.*?)\r?$')
+    if ($m.Success -and $m.Groups[1].Value.Trim()) { $AdminEmail = $m.Groups[1].Value.Trim() }
+  }
+  if (-not $PSBoundParameters.ContainsKey('AdminPassword')) {
+    $m = [Regex]::Match($current, '(?m)^ADMIN_PASSWORD=(.*?)\r?$')
+    if ($m.Success -and $m.Groups[1].Value) { $AdminPassword = $m.Groups[1].Value }
+  }
 }
 
 # ---------------------------------------------------------------- 7. packages
@@ -295,6 +308,9 @@ if ($LASTEXITCODE -ne 0) { Fail 'Database migration failed.' }
 # Create the admin only if it does not exist yet; an existing password is never reset.
 & node scripts/db-seed.mjs --if-missing
 if ($LASTEXITCODE -ne 0) { Fail 'Admin seed failed.' }
+# Administrator login (created only if missing).
+& node scripts/set-user.mjs "--email=$Admin2Email" "--password=$Admin2Password" '--role=Administrator' '--name=Administrator' --if-missing
+if ($LASTEXITCODE -ne 0) { Fail 'Administrator login setup failed.' }
 Ok 'Database is ready'
 
 # ---------------------------------------------------------------- done
@@ -305,6 +321,7 @@ Write-Host '==================================================' -ForegroundColor
 Write-Host "   URL      : http://localhost:3000"
 Write-Host "   Email    : $AdminEmail"
 Write-Host "   Password : $AdminPassword"
+Write-Host "   Admin 2  : $Admin2Email / $Admin2Password"
 Write-Host '   Next time just double-click start-windows.bat'
 Write-Host ''
 

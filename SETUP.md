@@ -42,6 +42,13 @@ IIS, ARR and SSL. After a code change run `deploy-iis.bat -Rebuild`
 (setup, build, service restart). Every run writes a full log to
 `C:\VantaCoreAI-Data\logs\deploy-<date>.log`.
 
+### Module tables
+
+The Property, GST and Email Intelligence modules have their own tables (74 in
+`public`, 45 in the `gst` schema). `pnpm db:migrate` creates them too; on an
+existing database run `pnpm db:modules` once. It only creates what is missing.
+Totals afterwards: `public` 127, `gst` 45, `netfix_finance` 6.
+
 ### Change the admin login
 
 In the project folder, as administrator:

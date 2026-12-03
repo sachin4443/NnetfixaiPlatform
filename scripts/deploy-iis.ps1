@@ -7,7 +7,8 @@
     2. Writes production settings into .env.local (https://<domain>)
     3. pnpm build (production build)
     4. Installs/updates a Windows service "VantaCoreAI" that runs the app on
-       http://127.0.0.1:<AppPort> and restarts it automatically (WinSW)
+       http://127.0.0.1:<AppPort> and restarts it automatically (WinSW;
+       falls back to a Task Scheduler startup task if a service is not possible)
     5. Installs IIS URL Rewrite + Application Request Routing (if missing)
     6. Creates/updates the IIS site "VantaCoreAI" (bindings: domain + www)
        as a reverse proxy to the service
@@ -122,12 +123,20 @@ Ok "BETTER_AUTH_URL=https://$Domain, files stored in $DataDir\storage"
 $serviceDir = Join-Path $ProjectRoot 'deploy\service'
 $serviceExe = Join-Path $serviceDir "$ServiceId.exe"
 $serviceXml = Join-Path $serviceDir "$ServiceId.xml"
-$existing = Get-Service -Name $ServiceId -ErrorAction SilentlyContinue
-if ($existing -and $existing.Status -ne 'Stopped') {
-  Step 'Stopping the running app service for rebuild'
-  Stop-Service -Name $ServiceId -Force
-  Ok 'Service stopped'
+$nextBin = Join-Path $ProjectRoot 'node_modules\next\dist\bin\next'
+function Stop-App {
+  # Stops the app whether it runs as a Windows service or as the startup task.
+  $svc = Get-Service -Name $ServiceId -ErrorAction SilentlyContinue
+  if ($svc -and $svc.Status -ne 'Stopped') { Stop-Service -Name $ServiceId -Force -ErrorAction SilentlyContinue }
+  $task = Get-ScheduledTask -TaskName $ServiceId -ErrorAction SilentlyContinue
+  if ($task) { Stop-ScheduledTask -TaskName $ServiceId -ErrorAction SilentlyContinue }
+  Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cmd.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -and ($_.CommandLine -like "*next*start -p $AppPort*" -or $_.CommandLine -like '*run-app.cmd*') } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
+Step 'Stopping the running app (if any) for rebuild'
+Stop-App
+Ok 'Stopped'
 
 Step 'Building the production app (pnpm build, 2-5 minutes)'
 $buildLog = Join-Path $DataDir 'logs\build.log'
@@ -153,13 +162,27 @@ Ok 'Build complete'
 # ---------------------------------------------------------------- 4. Windows service
 Step "Installing Windows service $ServiceId (WinSW)"
 New-Item -ItemType Directory -Force -Path $serviceDir | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $DataDir 'logs') | Out-Null
-if (-not (Test-Path $serviceExe)) {
-  Download 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe' $serviceExe
-}
+$logDir = Join-Path $DataDir 'logs'
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $nodeExe = (Get-Command node).Source
-$nextBin = Join-Path $ProjectRoot 'node_modules\next\dist\bin\next'
 if (-not (Test-Path $nextBin)) { Fail "Next.js not found at $nextBin" }
+
+# WinSW build for .NET Framework 4.6.1+ (built into Windows Server 2016).
+$flavorFile = Join-Path $serviceDir 'winsw.flavor'
+$flavor = ''
+if (Test-Path $flavorFile) { $flavor = (Get-Content $flavorFile -Raw).Trim() }
+if ($flavor -ne 'NET461' -and -not (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue)) {
+  if (Test-Path $serviceExe) { Remove-Item $serviceExe -Force }
+}
+if (-not (Test-Path $serviceExe)) {
+  try {
+    Download 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW.NET461.exe' $serviceExe
+    Set-Content -Path $flavorFile -Value 'NET461'
+  } catch {
+    Warn "WinSW download failed: $($_.Exception.Message)"
+  }
+}
+
 $pgService = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
 $depend = ''
 if ($pgService) { $depend = "  <depend>$([Security.SecurityElement]::Escape($pgService.Name))</depend>`r`n" }
@@ -174,11 +197,10 @@ $xml = @"
   <workingdirectory>$(& $esc $ProjectRoot)</workingdirectory>
   <env name="NODE_ENV" value="production" />
   <startmode>Automatic</startmode>
-  <delayedAutoStart>true</delayedAutoStart>
 $depend  <onfailure action="restart" delay="10 sec" />
   <onfailure action="restart" delay="30 sec" />
   <resetfailure>1 hour</resetfailure>
-  <logpath>$(& $esc (Join-Path $DataDir 'logs'))</logpath>
+  <logpath>$(& $esc $logDir)</logpath>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>
     <keepFiles>8</keepFiles>
@@ -186,23 +208,68 @@ $depend  <onfailure action="restart" delay="10 sec" />
 </service>
 "@
 [IO.File]::WriteAllText($serviceXml, $xml, (New-Object Text.UTF8Encoding($false)))
-if (-not (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue)) {
-  $code = Run-Native $serviceExe @('install')
-  if ($code -ne 0) { Fail 'Could not install the Windows service.' }
-} else {
-  $code = Run-Native $serviceExe @('refresh')
+
+function Invoke-WinSW([string]$command) {
+  $out = Join-Path $logDir "winsw-$command.log"
+  & cmd.exe /c "`"$serviceExe`" $command > `"$out`" 2>&1"
+  $exitCode = $LASTEXITCODE
+  if (Test-Path $out) { Get-Content $out | ForEach-Object { Write-Host "    $_" } }
+  return $exitCode
 }
-Start-Service -Name $ServiceId
+
+$mode = 'service'
+try {
+  if (-not (Test-Path $serviceExe)) { throw 'WinSW is not available.' }
+  if (-not (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue)) {
+    $code = Invoke-WinSW 'install'
+    if ($code -ne 0 -or -not (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue)) { throw "WinSW install exit code $code" }
+  } else {
+    Invoke-WinSW 'refresh' | Out-Null
+  }
+  Set-Service -Name $ServiceId -StartupType Automatic
+  Start-Service -Name $ServiceId
+  # The service replaces any earlier startup task.
+  if (Get-ScheduledTask -TaskName $ServiceId -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName $ServiceId -Confirm:$false
+  }
+} catch {
+  Warn "Windows service could not be used ($($_.Exception.Message))."
+  Warn 'Using a Task Scheduler startup task instead (starts at boot, restarts the app if it stops).'
+  $mode = 'task'
+  if (Get-Service -Name $ServiceId -ErrorAction SilentlyContinue) {
+    Invoke-WinSW 'uninstall' | Out-Null
+  }
+  $runner = Join-Path $serviceDir 'run-app.cmd'
+  $runnerText = @"
+@echo off
+rem Keeps the VantaCoreAI app running; started at boot by Task Scheduler.
+cd /d "$ProjectRoot"
+set NODE_ENV=production
+:loop
+"$nodeExe" "$nextBin" start -p $AppPort -H 127.0.0.1 >> "$logDir\app.log" 2>&1
+timeout /t 5 /nobreak >nul
+goto loop
+"@
+  [IO.File]::WriteAllText($runner, ($runnerText -replace "`r?`n", "`r`n"), (New-Object Text.ASCIIEncoding))
+  $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$runner`"" -WorkingDirectory $ProjectRoot
+  $trigger = New-ScheduledTaskTrigger -AtStartup
+  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  Register-ScheduledTask -TaskName $ServiceId -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+  Start-ScheduledTask -TaskName $ServiceId
+}
+
 $up = $false
-for ($i = 0; $i -lt 30; $i++) {
+for ($i = 0; $i -lt 45; $i++) {
   Start-Sleep -Seconds 2
   try {
     $r = Invoke-WebRequest -Uri "http://127.0.0.1:$AppPort/sign-in" -UseBasicParsing -TimeoutSec 5
     if ($r.StatusCode -eq 200) { $up = $true; break }
   } catch { }
 }
-if (-not $up) { Fail "The app did not start on port $AppPort. Check logs in $DataDir\logs" }
-Ok "App running on http://127.0.0.1:$AppPort (service $ServiceId, auto-start)"
+if (-not $up) { Fail "The app did not start on port $AppPort. Check the logs in $logDir" }
+if ($mode -eq 'service') { Ok "App running on http://127.0.0.1:$AppPort (Windows service $ServiceId, auto-start)" }
+else { Ok "App running on http://127.0.0.1:$AppPort (Task Scheduler task $ServiceId, auto-start)" }
 
 # ---------------------------------------------------------------- 5. IIS modules
 Step 'Checking IIS, URL Rewrite and Application Request Routing'
@@ -400,7 +467,7 @@ Write-Host '==================================================' -ForegroundColor
 if ($hasCert) { Write-Host "   URL      : https://$Domain" } else { Write-Host "   URL      : http://$Domain  (https pending)" }
 Write-Host '   Email    : ssharma7650@gmail.com'
 Write-Host '   Password : Admin@123'
-Write-Host "   Service  : $ServiceId (services.msc)  logs: $DataDir\logs"
+Write-Host "   App      : $ServiceId ($mode)  logs: $DataDir\logs"
 Write-Host "   Files    : $DataDir\storage"
 Write-Host '   After code changes: run deploy-iis.bat again.'
 Write-Host ''

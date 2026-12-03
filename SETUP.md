@@ -4,7 +4,20 @@ The app runs on your own server: Next.js 16 + **your PostgreSQL** + Better Auth.
 There is **no Neon and no Vercel Blob dependency** any more — the database is any
 PostgreSQL 14+ server and uploaded files are stored on the server's disk.
 
-## 0. Quick start (local PostgreSQL)
+## 0. Windows: one-click setup
+
+1. Double-click **`setup-windows.bat`** in the project folder (accept the
+   administrator prompt). It installs whatever is missing — Node.js, pnpm, the
+   pgvector extension (compiled from the official source with the Visual Studio
+   C++ Build Tools, installed automatically) — then creates the database, writes
+   `.env.local`, installs packages, creates all tables and the admin login.
+2. Afterwards start the app any time with **`start-windows.bat`**.
+
+Defaults: PostgreSQL found under `C:\Program Files\PostgreSQL\<newest>`, port
+read from its `postgresql.conf` (fallback 5431), user `postgres`, password
+`root@123` (asked again if wrong), database `NetfixAiNewSoft`.
+
+## 0b. Manual quick start (local PostgreSQL)
 
 Requirements: Node.js 20+, pnpm, PostgreSQL 14+ with the **pgvector** extension
 (Windows: https://github.com/pgvector/pgvector#windows · Ubuntu: `apt install postgresql-16-pgvector`).

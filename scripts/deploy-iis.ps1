@@ -130,8 +130,24 @@ if ($existing -and $existing.Status -ne 'Stopped') {
 }
 
 Step 'Building the production app (pnpm build, 2-5 minutes)'
-$code = Run-Native 'pnpm' @('build')
-if ($code -ne 0) { Fail 'pnpm build failed.' }
+$buildLog = Join-Path $DataDir 'logs\build.log'
+New-Item -ItemType Directory -Force -Path (Join-Path $DataDir 'logs') | Out-Null
+function Invoke-Build([string[]]$extra) {
+  # cmd captures stdout+stderr into the log; the log is printed afterwards so
+  # the real error is always visible (PowerShell 5.1 can hide native stderr).
+  $argText = (@('exec', 'next', 'build') + $extra) -join ' '
+  & cmd.exe /c "pnpm $argText > `"$buildLog`" 2>&1"
+  $exitCode = $LASTEXITCODE
+  Get-Content $buildLog | Select-Object -Last 60 | ForEach-Object { Write-Host "    $_" }
+  return $exitCode
+}
+$code = Invoke-Build @()
+if ($code -ne 0) {
+  Warn "Turbopack build failed (exit code $code). Retrying with the webpack builder..."
+  if (Test-Path (Join-Path $ProjectRoot '.next')) { Remove-Item (Join-Path $ProjectRoot '.next') -Recurse -Force }
+  $code = Invoke-Build @('--webpack')
+}
+if ($code -ne 0) { Fail "Build failed (exit code $code). Full log: $buildLog" }
 Ok 'Build complete'
 
 # ---------------------------------------------------------------- 4. Windows service

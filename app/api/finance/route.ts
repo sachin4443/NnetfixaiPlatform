@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
 import { sendWorkflow } from "@/lib/finance-gateway";
-import { put, del, get as readPrivate } from "@vercel/blob";
+import { put, del, get as readPrivate } from '@/lib/storage';
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db/index";
@@ -191,20 +191,15 @@ export async function GET(req: Request) {
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
-// Server-side CSRF origin allowlist. APP_ORIGIN (comma-separated) plus the
-// Vercel/V0 deployment hosts are trusted unconditionally. The
+// Server-side CSRF origin allowlist. APP_ORIGIN (comma-separated), the app's
+// own BETTER_AUTH_URL and TRUSTED_ORIGINS are trusted unconditionally. The
 // x-forwarded-host self-origin comparison is client-influenced, so it is only
-// consulted when no APP_ORIGIN allowlist is configured (local dev and v0
-// previews, where the proxy rewrites req.url to an internal host).
+// consulted when no APP_ORIGIN allowlist is configured.
 const ALLOWED_ORIGINS = new Set(
   [
     ...(process.env.APP_ORIGIN ?? "").split(",").map((entry) => entry.trim()),
-    ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : []),
-    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-    process.env.V0_RUNTIME_URL,
-    process.env.V0_DEV_APP_URL,
-    process.env.V0_BUILD_URL,
-    process.env.V0_SANDBOX_URL,
+    ...(process.env.TRUSTED_ORIGINS ?? "").split(",").map((entry) => entry.trim()),
+    process.env.BETTER_AUTH_URL,
     ...(process.env.NODE_ENV === "development" ? ["http://localhost:3000"] : []),
   ]
     .filter(Boolean)

@@ -1,4 +1,4 @@
-import { del } from '@vercel/blob'
+import { del } from '@/lib/storage'
 import { NextResponse } from 'next/server'
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'

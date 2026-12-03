@@ -1,4 +1,4 @@
-import { put } from '@vercel/blob'
+import { put } from '@/lib/storage'
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import {

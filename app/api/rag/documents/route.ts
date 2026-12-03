@@ -1,5 +1,5 @@
 import { embedMany } from 'ai'
-import { put, del } from '@vercel/blob'
+import { put, del } from '@/lib/storage'
 import mammoth from 'mammoth'
 import { PDFParse } from 'pdf-parse'
 import { createRequire } from 'node:module'

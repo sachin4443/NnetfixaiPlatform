@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { get as readPrivate } from "@vercel/blob";
+import { get as readPrivate } from '@/lib/storage';
 import { z } from "zod";
 import { db } from "@/lib/db/index";
 import { statements } from "@/lib/db/finance";

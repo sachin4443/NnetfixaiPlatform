@@ -1,4 +1,4 @@
-import { del, put } from '@vercel/blob'
+import { del, put, readText } from '@/lib/storage'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
 /**
@@ -73,11 +73,10 @@ export function decrypt(payload: string): string | null {
   }
 }
 
-export type VaultStatus = 'ready' | 'missing_blob_token' | 'missing_encryption_secret'
+export type VaultStatus = 'ready' | 'missing_encryption_secret'
 
 /** Reports whether the vault can actually store and retrieve secrets. */
 export function vaultStatus(): VaultStatus {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return 'missing_blob_token'
   if (!deriveKey()) return 'missing_encryption_secret'
   return 'ready'
 }
@@ -112,12 +111,8 @@ export async function storeCredential(
 export async function readCredential(credentialRef: string | null): Promise<MailboxCredential | null> {
   if (!credentialRef || vaultStatus() !== 'ready') return null
   try {
-    const response = await fetch(`https://blob.vercel-storage.com/${credentialRef}`, {
-      headers: { 'x-vercel-token': process.env.BLOB_READ_WRITE_TOKEN ?? '' },
-      cache: 'no-store',
-    })
-    if (!response.ok) return null
-    const sealed = await response.text()
+    const sealed = await readText(credentialRef)
+    if (!sealed) return null
     const plaintext = decrypt(sealed)
     if (!plaintext) return null
     const parsed = JSON.parse(plaintext) as MailboxCredential
@@ -132,7 +127,7 @@ export async function readCredential(credentialRef: string | null): Promise<Mail
 
 /** Deletes a stored credential when a mailbox is disconnected. */
 export async function deleteCredential(credentialRef: string | null): Promise<void> {
-  if (!credentialRef || !process.env.BLOB_READ_WRITE_TOKEN) return
+  if (!credentialRef) return
   try {
     await del(credentialRef)
   } catch {

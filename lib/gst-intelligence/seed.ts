@@ -650,7 +650,25 @@ export async function seedGstReferenceData(ownerUserId: string): Promise<void> {
   await bulkInsert(
     'gst.engine_config',
     ['owner_user_id', 'engine_version', 'default_jurisdiction_code', 'rounding_policy', 'rate_decimal_places', 'amount_decimal_places', 'interest_rate_percent', 'undue_refund_interest_percent', 'itc_time_limit_months', 'require_expert_approval', 'surface_agent_disagreement', 'publish_only_approved', 'rag_top_k', 'rag_min_relevance', 'embedding_dimension', 'mcp_guarded_dual_control', 'historical_law_shown_as_current'],
-    [{ owner_user_id: ownerUserId, ...ENGINE_CONFIG_DEFAULTS }],
+    [{
+      owner_user_id: ownerUserId,
+      engine_version: ENGINE_CONFIG_DEFAULTS.engineVersion,
+      default_jurisdiction_code: ENGINE_CONFIG_DEFAULTS.defaultJurisdictionCode,
+      rounding_policy: ENGINE_CONFIG_DEFAULTS.roundingPolicy,
+      rate_decimal_places: ENGINE_CONFIG_DEFAULTS.rateDecimalPlaces,
+      amount_decimal_places: ENGINE_CONFIG_DEFAULTS.amountDecimalPlaces,
+      interest_rate_percent: ENGINE_CONFIG_DEFAULTS.interestRatePercent,
+      undue_refund_interest_percent: ENGINE_CONFIG_DEFAULTS.undueRefundInterestPercent,
+      itc_time_limit_months: ENGINE_CONFIG_DEFAULTS.itcTimeLimitMonths,
+      require_expert_approval: ENGINE_CONFIG_DEFAULTS.requireExpertApprovalBeforeAdvice,
+      surface_agent_disagreement: ENGINE_CONFIG_DEFAULTS.surfaceAgentDisagreement,
+      publish_only_approved: ENGINE_CONFIG_DEFAULTS.publishOnlyApprovedVersions,
+      rag_top_k: ENGINE_CONFIG_DEFAULTS.ragTopK,
+      rag_min_relevance: ENGINE_CONFIG_DEFAULTS.ragMinRelevance,
+      embedding_dimension: ENGINE_CONFIG_DEFAULTS.embeddingDimension,
+      mcp_guarded_dual_control: ENGINE_CONFIG_DEFAULTS.mcpGuardedToolsRequireDualControl,
+      historical_law_shown_as_current: ENGINE_CONFIG_DEFAULTS.historicalLawShownAsCurrent,
+    }],
     ['owner_user_id'],
   )
 

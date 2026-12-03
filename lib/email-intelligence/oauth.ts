@@ -77,7 +77,7 @@ export function providerForAuthMode(authMode: string): OAuthProvider | null {
  * behind the preview proxy).
  */
 export function redirectUriFor(request: Request): string {
-  const explicit = process.env.EMAIL_OAUTH_REDIRECT_BASE || process.env.NEXT_PUBLIC_APP_URL
+  const explicit = process.env.EMAIL_OAUTH_REDIRECT_BASE || process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL
   let base = explicit
   if (!base) {
     const forwardedHost = request.headers.get('x-forwarded-host')

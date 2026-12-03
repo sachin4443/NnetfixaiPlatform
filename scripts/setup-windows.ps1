@@ -4,11 +4,12 @@
   Run by double-clicking setup-windows.bat in the project folder.
   It does everything below, skipping any step that is already done:
 
-    1. Node.js 20+ (winget)                       - if missing
+    1. Node.js 20+ (official MSI from nodejs.org) - if missing
     2. pnpm                                       - if missing
     3. pgvector extension for your PostgreSQL     - if missing
          (downloads the official pgvector source and compiles it with the
-          Visual Studio C++ Build Tools, which are installed via winget if needed)
+          Visual Studio C++ Build Tools, downloaded from Microsoft if needed;
+          works on Windows Server 2016)
     4. Database "NetfixAiNewSoft" + CREATE EXTENSION vector
     5. .env.local (DATABASE_URL, random BETTER_AUTH_SECRET, admin email)
     6. pnpm install
@@ -56,10 +57,10 @@ function Refresh-Path {
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 function Has-Command($name) { return [bool](Get-Command $name -ErrorAction SilentlyContinue) }
-function Require-Winget {
-  if (-not (Has-Command 'winget')) {
-    Fail 'winget is not available. Install "App Installer" from the Microsoft Store, then run setup again.'
-  }
+function Download-File([string]$url, [string]$target) {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Write-Host "    Downloading $url"
+  Invoke-WebRequest -Uri $url -OutFile $target -UseBasicParsing
 }
 
 # ---------------------------------------------------------------- admin rights
@@ -91,9 +92,16 @@ if (Has-Command 'node') {
   else { Warn "Node.js $nodeVersion is too old" }
 }
 if (-not $nodeOk) {
-  Require-Winget
-  Write-Host '    Installing Node.js LTS with winget...'
-  & winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements --silent
+  # Latest Node.js 22 LTS x64 MSI from the official release index.
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $release = (Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing) |
+    Where-Object { $_.version -like 'v22.*' -and $_.files -contains 'win-x64-msi' } |
+    Select-Object -First 1
+  if (-not $release) { Fail 'Could not find a Node.js 22 installer. Install Node.js 22 LTS from https://nodejs.org and run setup again.' }
+  $nodeMsi = Join-Path $env:TEMP "node-$($release.version)-x64.msi"
+  Download-File "https://nodejs.org/dist/$($release.version)/node-$($release.version)-x64.msi" $nodeMsi
+  Write-Host "    Installing Node.js $($release.version)..."
+  Start-Process msiexec.exe -ArgumentList "/i `"$nodeMsi`" /qn /norestart" -Wait
   Refresh-Path
   if (-not (Has-Command 'node')) { Fail 'Node.js installation did not complete. Install Node.js 22 LTS from https://nodejs.org and run setup again.' }
   Ok ("Node.js " + (& node -v))
@@ -174,10 +182,19 @@ if (Test-Path $vectorControl) {
   }
   $vsPath = Find-VsPath
   if (-not $vsPath) {
-    Require-Winget
-    Write-Host '    Installing Visual Studio 2022 C++ Build Tools (about 2-3 GB, takes 5-15 minutes)...'
-    & winget install --id Microsoft.VisualStudio.2022.BuildTools -e --accept-source-agreements --accept-package-agreements `
-      --override '--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
+    # Official Microsoft bootstrapper (works on Windows Server 2016).
+    $vsInstaller = Join-Path $env:TEMP 'vs_BuildTools.exe'
+    Download-File 'https://aka.ms/vs/17/release/vs_BuildTools.exe' $vsInstaller
+    Write-Host '    Installing Visual Studio 2022 C++ Build Tools (about 2-3 GB, 10-30 minutes, runs without a window)...'
+    $vsProcess = Start-Process -FilePath $vsInstaller -Wait -PassThru -ArgumentList @(
+      '--quiet', '--wait', '--norestart', '--nocache',
+      '--add', 'Microsoft.VisualStudio.Workload.VCTools',
+      '--includeRecommended'
+    )
+    Write-Host "    Build Tools installer finished with code $($vsProcess.ExitCode)"
+    if ($vsProcess.ExitCode -eq 3010 -or $vsProcess.ExitCode -eq 1641) {
+      Fail 'Build Tools were installed but Windows needs a RESTART (for example for .NET Framework 4.8). Restart the server, then run deploy-iis.bat again - it continues from here.'
+    }
     $vsPath = Find-VsPath
     if (-not $vsPath) {
       Fail 'Visual Studio C++ Build Tools could not be installed automatically. Install "Desktop development with C++" from https://visualstudio.microsoft.com/visual-cpp-build-tools/ and run setup again.'

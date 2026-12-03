@@ -175,9 +175,22 @@ if (Test-Path $vectorControl) {
   # 4a. Visual Studio C++ build tools
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
   function Find-VsPath {
-    if (-not (Test-Path $vswhere)) { return $null }
-    $path = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if ($path) { return $path.Trim() }
+    if (Test-Path $vswhere) {
+      $path = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+      if ($path) { return ($path | Select-Object -First 1).Trim() }
+    }
+    # Fallback: custom or standard install folders that contain vcvars64.bat.
+    $candidates = @('C:\BuildTools')
+    foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+      foreach ($year in @('2022', '18', '2019')) {
+        foreach ($edition in @('BuildTools', 'Community', 'Professional', 'Enterprise')) {
+          $candidates += (Join-Path $root "Microsoft Visual Studio\$year\$edition")
+        }
+      }
+    }
+    foreach ($candidate in $candidates) {
+      if (Test-Path (Join-Path $candidate 'VC\Auxiliary\Build\vcvars64.bat')) { return $candidate }
+    }
     return $null
   }
   $vsPath = Find-VsPath

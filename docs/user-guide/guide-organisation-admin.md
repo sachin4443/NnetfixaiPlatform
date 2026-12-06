@@ -115,14 +115,17 @@ These have a separate right, **Employee salary & bank**:
 
 Menu: **Entity management → Organisation master**.
 
-1. Register the group company first.
-2. Add the companies under it (**Add organisation** / **Add company**).
-3. Fill in each company tab by tab: profile, addresses, registrations (PAN, GSTIN, CIN), directors, banking, licences and documents. The compliance calendar and audit trail are also here.
-4. Many companies at once: **Import center → Companies**.
+1. **Step 1 · Groups:** click the group you work on (or **All groups**). The group at the top of the portal changes with it.
+2. **Step 2:** choose the group in the first dropdown, then the company in the second; only that group's companies are listed. New companies (**Add organisation**, **Import companies**) join the chosen group.
+3. Each company still has its group company record (GC code); open **Show group company records** under the groups to register, edit or import them.
+4. Fill in each company tab by tab: profile, addresses, registrations (PAN, GSTIN, CIN), directors, banking, licences and documents. The compliance calendar and audit trail are also here.
+5. Many companies at once: **Import center → Companies**.
 
 Your plan's company limit applies.
 
 ![Organisation master](../screenshots/guide/org-02-organisation-master.png)
+
+![Organisation master: groups in Step 1, group then company in Step 2](../screenshots/guide/org-master-groups-01.png)
 
 ### Company groups
 

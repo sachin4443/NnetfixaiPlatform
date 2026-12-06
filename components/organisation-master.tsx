@@ -9,6 +9,7 @@ import { OrganisationOfficeRecords } from '@/components/organisation-office-reco
 import { IncomeTaxInlineDocuments } from '@/components/income-tax-inline-documents'
 import { SectionDataToolbar } from '@/components/organisation-master-data-toolbar'
 import { GroupCompanyImportDialog } from '@/components/group-company-import'
+import { setActiveGroup } from '@/components/groups/group-switcher'
 import type { ImportRecord } from '@/lib/organization-master-import'
 
 type Company = Record<string, string | null> & { id: string; groupCompanyId: string | null; ownershipPercentage?: number | string | null; createdAt: string; updatedAt: string }
@@ -17,6 +18,7 @@ type AuditEvent = { id: string; sectionKey: string; recordId: string | null; act
 type CompanyResponse = { companies: Company[] }
 type GroupCompany = { id: string; companyId: string; groupCode: string | null; companyName: string; groupName: string | null; parentCompanyName: string | null; entityType: string | null; pan: string | null; gstin: string | null; registeredAddress: string | null; city: string | null; state: string | null; pinCode: string | null; country: string | null; contactPerson: string | null; contactNumber: string | null; email: string | null; website: string | null; groupStructureType: string | null; incorporationDetails: string | null; remarks: string | null; status: string; linkedOrganizations?: number; createdAt: string; updatedAt: string }
 type GroupCompaniesResponse = { companies: GroupCompany[] }
+type BusinessGroupsResponse = { groups: Array<{ id: string; code: string; name: string; description: string | null; companies: number }>; ungrouped: number; total: number; active: string | null }
 type RecordsResponse = { records: MasterRecord[] }
 type AuditResponse = { events: AuditEvent[] }
 type EditorState = 'company' | 'record' | null
@@ -306,24 +308,26 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
   const [activeGroupId, setActiveGroupId] = useState('')
   const [importDialog, setImportDialog] = useState<'groups' | 'companies' | null>(null)
 
-  const companyKey = `/api/organization-master?resource=companies&q=${encodeURIComponent(organizationSearch)}`
+  // Business groups (Company groups): Step 1 shows them; Step 2 picks the group first, then its company.
+  const { data: businessGroups, mutate: refreshBusinessGroups } = useSWR<BusinessGroupsResponse>('/api/business-groups', fetcher)
+  const [pickedGroup, setPickedGroup] = useState<string | null>(null)
+  const businessGroupId = pickedGroup ?? businessGroups?.active ?? ''
+  const [showGroupCompanyRecords, setShowGroupCompanyRecords] = useState(false)
+  function chooseBusinessGroup(id: string) {
+    setPickedGroup(id)
+    setSelectedId('')
+    // The whole portal follows the group chosen here (header selector, add and import).
+    setActiveGroup(id || null, { announce: true })
+  }
+  const companyKey = `/api/organization-master?resource=companies&q=${encodeURIComponent(organizationSearch)}&g=${encodeURIComponent(businessGroupId)}`
   const { data: companyResponse, error: companyError, isLoading: companiesLoading, mutate: refreshCompanies } = useSWR<CompanyResponse>(companyKey, fetcher)
-  const companies = companyResponse?.companies ?? []
+  const allCompanies = companyResponse?.companies ?? []
+  const companies = businessGroupId ? allCompanies.filter((company) => company.businessGroupId === businessGroupId) : allCompanies
+  const businessGroup = businessGroups?.groups.find((group) => group.id === businessGroupId) ?? null
   const activeCompany = companies.find((company) => company.id === selectedId) ?? companies[0]
   // One selector picks the company; its group company is derived from the database link
   // (group_company_master → child company) instead of a second, independent selector.
   const activeGroupCompany = useMemo(() => groupCompanies.find((group) => group.id === activeCompany?.groupCompanyId) ?? null, [groupCompanies, activeCompany?.groupCompanyId])
-  const companiesByGroup = useMemo(() => {
-    const buckets = new Map<string, { label: string; companies: Company[] }>()
-    for (const company of companies) {
-      const group = company.groupCompanyId ? groupCompanies.find((item) => item.id === company.groupCompanyId) : null
-      const key = group ? group.id : '__unlinked__'
-      const bucket = buckets.get(key) ?? { label: group ? `${group.groupCode ?? group.companyId} · ${group.companyName}` : 'No group linked', companies: [] }
-      bucket.companies.push(company)
-      buckets.set(key, bucket)
-    }
-    return [...buckets.values()]
-  }, [companies, groupCompanies])
   const toolbarRelationship = useMemo(() => ({ groupCompanyCode: activeGroupCompany?.groupCode ?? activeGroupCompany?.companyId ?? '', companyCode: String(activeCompany?.companyCode ?? ''), companyName: String(activeCompany?.legalName ?? '') }), [activeGroupCompany?.groupCode, activeGroupCompany?.companyId, activeCompany?.companyCode, activeCompany?.legalName])
   const isAuditTab = tab === 'audit-trail'
   const section = organizationSections.find((item) => item.key === tab)
@@ -411,7 +415,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
   }
 
   async function refreshAll() {
-    await Promise.all([refreshCompanies(), ...(recordsKey ? [refreshRecords()] : [])])
+    await Promise.all([refreshCompanies(), refreshBusinessGroups(), ...(recordsKey ? [refreshRecords()] : [])])
     onAction('Organization master refreshed from the database.')
   }
 
@@ -426,7 +430,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
     const response = await fetch('/api/organization-master', {
       method: editingId ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resource: 'companies', ...(editingId ? { id: editingId } : {}), data: companyValues }),
+      body: JSON.stringify({ resource: 'companies', ...(editingId ? { id: editingId } : { businessGroupId: businessGroupId || null }), data: companyValues }),
     })
     const body = await response.json().catch(() => null)
     setSaving(false)
@@ -437,7 +441,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
     const savedCompany = body.company as Company
     setSelectedId(savedCompany.id)
     closeEditor()
-    await refreshCompanies()
+    await Promise.all([refreshCompanies(), refreshBusinessGroups()])
     onAction(`${savedCompany.legalName} ${editingId ? 'updated' : 'created'} successfully.`)
   }
 
@@ -712,15 +716,28 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
     <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" aria-label="Group company master">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-primary"><Layers className="size-3.5" />Step 1 · Group company master</p>
-          <h2 className="mt-1 text-sm font-semibold text-[#102d4b]">Register the group company first</h2>
-          <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">Company ID (GC-0001) and Group Code (GRP000001) are generated automatically. Client organisations are then added under their group — manually or by Excel import.</p>
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-primary"><Layers className="size-3.5" />Step 1 · Groups</p>
+          <h2 className="mt-1 text-sm font-semibold text-[#102d4b]">Choose the group</h2>
+          <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">Pick a group: Step 2 then lists only its companies, and new or imported companies join it. Create, rename and fill groups (Excel upload, move companies) in <a href="/?view=Company%20groups" className="font-semibold text-primary underline">Company groups</a>.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Can surface="Organisation records" action="import"><button type="button" onClick={() => setImportDialog('groups')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-cyan-200 hover:text-primary"><Upload className="size-4" />Import group companies</button></Can>
           <button type="button" onClick={() => { setGroupEditingId(null); setGroupForm(blankGroupForm); setGroupError(''); setGroupManageOpen(true) }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-cyan-700"><Plus className="size-4" />Register group company</button>
         </div>
       </div>
+      {businessGroups?.groups.length ? <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4" role="list" aria-label="Groups">
+        {[{ id: '', code: 'ALL', name: 'All groups', description: 'Every company of the organisation', companies: businessGroups.total }, ...businessGroups.groups].map((group) => {
+          const selected = businessGroupId === group.id
+          return <button key={group.id || 'all'} type="button" role="listitem" data-business-group={group.name} onClick={() => chooseBusinessGroup(group.id)} aria-pressed={selected} className={`flex flex-col rounded-xl border p-4 text-left transition ${selected ? 'border-cyan-400 bg-cyan-50/50 ring-2 ring-cyan-500/20' : 'border-slate-200 bg-white hover:border-cyan-200'}`}>
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-[#102d4b] px-2 py-1 font-mono text-[10px] font-bold tracking-wide text-white">{group.code}</span>
+            <span className="mt-2 truncate text-sm font-semibold text-[#102d4b]" title={group.name}>{group.name}</span>
+            {group.description && <span className="mt-0.5 truncate text-[11px] text-slate-500">{group.description}</span>}
+            <span className="mt-2 text-[11px] font-semibold text-primary">{group.companies} compan{group.companies === 1 ? 'y' : 'ies'}{selected ? ' · selected' : ''}</span>
+          </button>
+        })}
+      </div> : <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4 text-[11px] text-slate-500">No group yet. Create one in <a href="/?view=Company%20groups" className="font-semibold text-primary underline">Company groups</a>.</p>}
+      <button type="button" onClick={() => setShowGroupCompanyRecords((open) => !open)} aria-expanded={showGroupCompanyRecords} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-primary"><ChevronDown className={`size-3.5 transition ${showGroupCompanyRecords ? 'rotate-180' : ''}`} />{showGroupCompanyRecords ? 'Hide' : 'Show'} group company records ({groupCompanies.length}) · GC-codes used when adding a company</button>
+      {showGroupCompanyRecords && <>
       {groupCompanies.length ? <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {groupCompanies.map((group) => {
           const selected = activeGroupId === group.id
@@ -747,16 +764,18 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
         <div><p className="text-xs font-semibold text-[#102d4b]">No group company registered yet</p><p className="mt-1 max-w-xl text-[11px] leading-5 text-slate-500">Create the group company to receive its auto-generated Group Code, then add client organisations under it.</p></div>
         <button type="button" onClick={() => { setGroupEditingId(null); setGroupForm(blankGroupForm); setGroupError(''); setGroupManageOpen(true) }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-cyan-700"><Plus className="size-4" />Register group company</button>
       </div>}
+      </>}
     </section>
 
     <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3">
         <div className="min-w-0 flex-1">
-          <label htmlFor="organization-select" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Step 2 · Associated companies — every tab record saves against the selected company</label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative min-w-0 flex-1"><Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><select id="organization-select" value={activeCompany?.id ?? ''} onChange={(event) => { closeEditor(); setSelectedId(event.target.value); setRecordSearch('') }} disabled={!companies.length || uploadingFile} className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-10 text-sm font-semibold text-[#102d4b] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"><option value="">{companiesLoading ? 'Loading organisations…' : 'No organisation yet'}</option>{companiesByGroup.map((bucket) => <optgroup key={bucket.label} label={bucket.label}>{bucket.companies.map((company) => <option key={company.id} value={company.id}>{company.legalName} · {company.companyCode}</option>)}</optgroup>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /></div>
-            <label className="relative block sm:w-[240px]"><span className="sr-only">Search organisations</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Search organisations…" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10" /></label>
-            <label className="block sm:w-[170px]"><span className="sr-only">Financial year stamped on records</span><select id="group-fy-select" value={groupFy} onChange={(event) => setGroupFy(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#102d4b] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">{financialYearOptions.map((year) => <option key={year} value={year}>FY {year}</option>)}</select></label>
+          <label htmlFor="organization-select" className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Step 2 · Group, then company — every tab record saves against the selected company</label>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(200px,1fr)_minmax(280px,1.6fr)_minmax(180px,1fr)_150px]">
+            <label className="relative block min-w-0"><span className="sr-only">Group</span><Layers className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><select id="business-group-select" aria-label="Group" value={businessGroupId} onChange={(event) => { closeEditor(); chooseBusinessGroup(event.target.value) }} disabled={uploadingFile} className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm font-semibold text-[#102d4b] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"><option value="">All groups ({businessGroups?.total ?? allCompanies.length})</option>{businessGroups?.groups.map((group) => <option key={group.id} value={group.id}>{group.name} ({group.companies})</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /></label>
+            <div className="relative min-w-0 flex-1"><Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><select id="organization-select" value={activeCompany?.id ?? ''} onChange={(event) => { closeEditor(); setSelectedId(event.target.value); setRecordSearch('') }} disabled={!companies.length || uploadingFile} className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-10 text-sm font-semibold text-[#102d4b] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"><option value="">{companiesLoading ? 'Loading organisations…' : businessGroup ? `No company in ${businessGroup.name} yet` : 'No organisation yet'}</option>{companies.map((company) => <option key={company.id} value={company.id}>{company.legalName} · {company.companyCode}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /></div>
+            <label className="relative block min-w-0"><span className="sr-only">Search organisations</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Search organisations…" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10" /></label>
+            <label className="block min-w-0"><span className="sr-only">Financial year stamped on records</span><select id="group-fy-select" value={groupFy} onChange={(event) => setGroupFy(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-[#102d4b] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10">{financialYearOptions.map((year) => <option key={year} value={year}>FY {year}</option>)}</select></label>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -764,7 +783,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
           <Can surface="Organisation records" action="import"><button type="button" onClick={() => setImportDialog('companies')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 text-xs font-semibold text-primary shadow-sm transition hover:bg-cyan-100"><Upload className="size-4" />Import companies</button></Can>
         </div>
       </div>
-      {activeCompany ? <p className="mt-3 text-[11px] text-slate-500">Every record you save on any tab stores <span className="font-semibold text-[#102d4b]">{activeCompany.legalName} ({activeCompany.companyCode})</span>{activeGroupCompany ? <> under group <span className="font-semibold text-[#102d4b]">{activeGroupCompany.companyName} ({activeGroupCompany.groupCode ?? activeGroupCompany.companyId})</span></> : <> · <span className="font-semibold text-amber-700">no group company linked yet</span> — link one from Edit profile</>} and <span className="font-semibold text-[#102d4b]">FY {groupFy}</span>.</p> : <p className="mt-3 text-[11px] text-slate-500">Select an organisation to save its tab records. Group companies are linked to each organisation from its profile.</p>}
+      {activeCompany ? <p className="mt-3 text-[11px] text-slate-500">Every record you save on any tab stores <span className="font-semibold text-[#102d4b]">{activeCompany.legalName} ({activeCompany.companyCode})</span>{businessGroup ? <> in group <span className="font-semibold text-[#102d4b]">{businessGroup.name} ({businessGroup.code})</span></> : null}{activeGroupCompany ? <> · group company <span className="font-semibold text-[#102d4b]">{activeGroupCompany.groupCode ?? activeGroupCompany.companyId}</span></> : <> · <span className="font-semibold text-amber-700">no group company linked yet</span> — link one from Edit profile</>} and <span className="font-semibold text-[#102d4b]">FY {groupFy}</span>.</p> : <p className="mt-3 text-[11px] text-slate-500">Select an organisation to save its tab records. Group companies are linked to each organisation from its profile.</p>}
     </section>
 
     <div className="overflow-hidden rounded-t-xl border border-slate-200 bg-white shadow-sm">

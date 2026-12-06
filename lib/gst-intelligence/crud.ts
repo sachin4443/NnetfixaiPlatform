@@ -1,6 +1,7 @@
 import { sql, and, asc, desc, isNull, or, type SQL } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { getEntity, fieldsByColumn, type EntitySpec, type FieldSpec } from './registry'
+import { companyCondition, COMPANY_VIA_PARENT } from './scope'
 
 /**
  * Generic record engine for the GST Intelligence module.
@@ -15,6 +16,8 @@ import { getEntity, fieldsByColumn, type EntitySpec, type FieldSpec } from './re
  */
 
 export type CrudContext = {
+  /** Active business group: company pick-lists show only its companies. */
+  groupId?: string | null
   userId: string
   userName?: string | null
   companyId?: string | null
@@ -138,7 +141,8 @@ async function nextCode(entity: EntitySpec, ctx: CrudContext): Promise<string> {
   const prefix = `${entity.codePrefix}-${year}-`
   const table = tableRef(entity.table)
   const column = sql.identifier(entity.codeField)
-  const scoped = entity.scope === 'company' && ctx.companyId ? sql` and company_id = ${ctx.companyId}` : sql``
+  const companyScope = companyCondition(entity, ctx.companyId)
+  const scoped = companyScope ? sql` and ${companyScope}` : sql``
   const result = await db.execute(
     sql`select count(*)::int as total from ${table}
         where ${column} like ${`${prefix}%`} and owner_user_id = ${ctx.userId}${scoped}`,
@@ -156,7 +160,8 @@ async function nextCode(entity: EntitySpec, ctx: CrudContext): Promise<string> {
  * from the payload without checking ownership.
  */
 async function assertScope(entity: EntitySpec, values: Record<string, unknown>, ctx: CrudContext): Promise<void> {
-  if (entity.scope === 'company') {
+  // Child rows (a reconciliation line, an allegation, a finding) take their company from the parent.
+  if (entity.scope === 'company' && !COMPANY_VIA_PARENT[entity.key]) {
     const companyId = (values.company_id as string | null) ?? ctx.companyId ?? null
     if (!companyId) throw new GstRecordError('Select a company before creating this record')
     const owned = await db.execute(
@@ -180,9 +185,8 @@ async function assertScope(entity: EntitySpec, values: Record<string, unknown>, 
 
 function scopeFilters(entity: EntitySpec, ctx: CrudContext): SQL[] {
   const filters: SQL[] = []
-  if (entity.scope === 'company' && ctx.companyId) {
-    filters.push(sql`${sql.identifier('company_id')} = ${ctx.companyId}`)
-  }
+  const company = companyCondition(entity, ctx.companyId)
+  if (company) filters.push(company)
   if (entity.scope === 'jurisdiction' && ctx.jurisdictionCode && entity.columns.some((field) => field.column === 'jurisdiction_code')) {
     filters.push(sql`${sql.identifier('jurisdiction_code')} = ${ctx.jurisdictionCode}`)
   }
@@ -222,6 +226,25 @@ async function writeAudit(
            ${hashPayload(after ?? before)}, 'SUCCESS',
            ${JSON.stringify({ before, after, label: `${action} ${entity.singular.toLowerCase()}` })}::jsonb)`,
   )
+}
+
+/**
+ * Edits made through the generic record screens must not skip the workflow:
+ * publication and approvals only happen through the review and publish steps.
+ */
+export function guardRecordWrite(entityKey: string, values: Record<string, unknown>) {
+  if (entityKey === 'update_queue' && (values.state === 'PUBLISHED' || values.state === 'APPROVED')) {
+    throw new GstRecordError('An update is approved by a reviewer decision and published with the Publish action, not by editing the record.', 409)
+  }
+  if (entityKey === 'review_case' && ['APPROVED', 'REJECTED'].includes(String(values.status ?? ''))) {
+    throw new GstRecordError('Record the reviewer\'s decision with "Decide" in Review cases; the status follows the decision.', 409)
+  }
+  if (entityKey === 'research_run' && /APPROVED/.test(String(values.review_status ?? ''))) {
+    throw new GstRecordError('A research draft is approved through its review case.', 409)
+  }
+  if ((entityKey === 'legal_document' || entityKey === 'legal_document_version') && values.publication_status === 'PUBLISHED' && values.verification_status === 'UNVERIFIED') {
+    throw new GstRecordError('An unverified document cannot be published. Verify its source first.', 409)
+  }
 }
 
 /** A stable, non-reversible digest of the written values for the audit trail. */
@@ -312,6 +335,7 @@ export async function createRecord(entityKey: string, payload: RecordPayload, ct
 
   const correlationId = newCorrelationId()
   const values = validatePayload(entity, payload)
+  guardRecordWrite(entity.key, values)
   await assertScope(entity, values, ctx)
 
   if (entity.codeField && isBlank(values[entity.codeField])) {
@@ -338,6 +362,7 @@ export async function updateRecord(entityKey: string, id: string, payload: Recor
   const correlationId = newCorrelationId()
   const before = await getRecord(entityKey, id, ctx)
   const values = validatePayload(entity, payload, { partial: true })
+  guardRecordWrite(entity.key, { ...values, verification_status: values.verification_status ?? (before as Record<string, unknown>).verificationStatus })
 
   // Ownership and scope columns are fixed at creation; an update cannot move a
   // record to another tenant, company or jurisdiction.
@@ -414,7 +439,7 @@ type LookupSource = {
 }
 
 const LOOKUP_SOURCES: LookupSource[] = [
-  { key: 'company', table: 'organization_master_companies', label: `legal_name || ' (' || company_code || ')'`, orderBy: 'legal_name', limit: 300 },
+  { key: 'company', table: 'organization_master_companies', label: `legal_name || ' (' || company_code || ')'`, orderBy: 'legal_name', limit: 5000 },
   { key: 'jurisdiction', table: 'gst.jurisdictions', label: `name || coalesce(' · ' || gst_state_code, '')`, orderBy: 'name', limit: 100 },
   { key: 'legal_source', table: 'gst.legal_sources', label: `name || coalesce(' · ' || source_code, '')`, orderBy: 'name', limit: 200 },
   { key: 'source_document', table: 'gst.source_documents', label: `coalesce(external_url, 'Source document') || coalesce(' · ' || verification_status, '')`, orderBy: 'retrieved_at desc', jurisdictionScoped: true, hasJurisdiction: true, limit: 300 },
@@ -427,6 +452,7 @@ const LOOKUP_SOURCES: LookupSource[] = [
   { key: 'tax_rate', table: 'gst.tax_rates', label: `coalesce(source_reference, 'Rate') || ' · ' || igst_rate || '%'`, orderBy: 'effective_from desc', jurisdictionScoped: true, hasJurisdiction: true, limit: 500 },
   { key: 'registration', table: 'gst.gst_registrations', label: `gstin || coalesce(' · ' || trade_name, '')`, orderBy: 'gstin', companyScoped: true, hasCompany: true, limit: 300 },
   { key: 'reconciliation_run', table: 'gst.reconciliation_runs', label: `tax_period || ' · ' || primary_source || ' vs ' || comparison_source`, orderBy: 'run_at desc', companyScoped: true, jurisdictionScoped: true, hasCompany: true, hasJurisdiction: true, limit: 300 },
+  { key: 'calculation_run', table: 'gst.calculation_runs', label: `coalesce(calculation_type, 'Calculation') || ' · ' || to_char(created_at, 'DD Mon YYYY HH24:MI')`, orderBy: 'created_at desc', companyScoped: true, hasCompany: true, limit: 200 },
   { key: 'notice', table: 'gst.notices', label: `notice_reference || ' · ' || notice_type`, orderBy: 'notice_date desc', companyScoped: true, jurisdictionScoped: true, hasCompany: true, hasJurisdiction: true, limit: 300 },
   { key: 'research_run', table: 'gst.research_runs', label: `left(question, 80) || ' · ' || status`, orderBy: 'started_at desc', jurisdictionScoped: true, hasJurisdiction: true, limit: 300 },
   { key: 'update_queue', table: 'gst.update_queue', label: `coalesce(title, external_url) || ' · ' || state`, orderBy: 'detected_at desc', jurisdictionScoped: true, hasJurisdiction: true, limit: 300 },
@@ -446,6 +472,8 @@ export async function getLookups(ctx: CrudContext): Promise<Lookups> {
     LOOKUP_SOURCES.map(async (source) => {
       const conditions: SQL[] = [sql`owner_user_id = ${ctx.userId}`]
       if (source.companyScoped && ctx.companyId) conditions.push(sql`company_id = ${ctx.companyId}`)
+      // Company lists follow the business group chosen for the portal.
+      if (source.key === 'company' && ctx.groupId) conditions.push(sql`business_group_id = ${ctx.groupId}`)
       if (source.jurisdictionScoped && ctx.jurisdictionCode) conditions.push(sql`jurisdiction_code = ${ctx.jurisdictionCode}`)
 
       const selection = sql.join(

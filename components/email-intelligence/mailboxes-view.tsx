@@ -1,5 +1,6 @@
 'use client'
 
+import { GroupCompanySelect } from '@/components/groups/group-company-select'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import useSWR from 'swr'
 import {
@@ -47,7 +48,7 @@ const CHECK_LABELS: Record<keyof MailboxDiagnostics['checks'], string> = {
   credential: 'Credential', imap: 'IMAP (receive)', smtp: 'SMTP (send)',
 }
 
-type CompanyOption = { id: string; legalName: string; companyCode: string | null }
+type CompanyOption = { id: string; legalName: string; companyCode: string | null; groupId?: string | null }
 
 const ACCESS_POLICIES = ['owner_only', 'department', 'company', 'admin']
 
@@ -73,7 +74,7 @@ export function MailboxesView({ onNotice }: { onNotice: (message: string) => voi
   // Company options come from the organisation master, so a mapping can only
   // ever point at an entity this workspace actually owns.
   const { data: companyData } = useSWR<{ companies: CompanyOption[] }>(
-    '/api/email-intelligence/companies?limit=200', apiFetch,
+    '/api/email-intelligence/companies?limit=500&all=1', apiFetch,
   )
   const { data: vocabulary } = useSWR<{ vocabulary: { departments: string[] } }>('/api/email-intelligence/settings', apiFetch)
   const [showConnect, setShowConnect] = useState(false)
@@ -103,6 +104,7 @@ export function MailboxesView({ onNotice }: { onNotice: (message: string) => voi
   const accounts = data?.accounts ?? []
   const mappings = data?.mappings ?? []
   const companies = companyData?.companies ?? []
+  const [mapCompanyId, setMapCompanyId] = useState('')
   const departments = vocabulary?.vocabulary.departments ?? []
   const canConfigure = data?.canConfigure ?? false
   const vault = data?.vault ?? 'ready'
@@ -122,6 +124,7 @@ export function MailboxesView({ onNotice }: { onNotice: (message: string) => voi
     if (!result.ok) { onNotice(result.error ?? 'Unable to map this mailbox.'); return }
     onNotice(result.data?.created ? 'Company mapping created.' : 'Company mapping updated.')
     setMappingFor(null)
+    setMapCompanyId('')
     await mutate()
   }
 
@@ -561,17 +564,17 @@ export function MailboxesView({ onNotice }: { onNotice: (message: string) => voi
 
                     {mappingFor === account.id && canConfigure && (
                       <form onSubmit={(event) => void saveMapping(event, account.id)} className="mt-3 grid gap-3 rounded-lg bg-slate-50 p-3.5 sm:grid-cols-4">
-                        <label className="flex flex-col gap-1.5 sm:col-span-2">
-                          <span className="text-[10px] font-semibold text-slate-500">Company</span>
-                          <select name="companyId" required defaultValue="" className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs">
-                            <option value="">Select a company</option>
-                            {companies.map((company) => (
-                              <option key={company.id} value={company.id}>
-                                {company.legalName}{company.companyCode ? ` (${company.companyCode})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <div className="sm:col-span-2">
+                          <input type="hidden" name="companyId" value={mapCompanyId} />
+                          <GroupCompanySelect
+                            companies={companies.map((company) => ({ id: company.id, name: company.legalName, code: company.companyCode, groupId: company.groupId ?? null }))}
+                            value={mapCompanyId}
+                            onChange={setMapCompanyId}
+                            required
+                            selectClass="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs"
+                            labelClass="flex flex-col gap-1.5 text-[10px] font-semibold text-slate-500"
+                          />
+                        </div>
                         <label className="flex flex-col gap-1.5">
                           <span className="text-[10px] font-semibold text-slate-500">Department</span>
                           <select name="department" defaultValue="" className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs">

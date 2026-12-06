@@ -1,9 +1,6 @@
 import { embeddingsConfigured, tryEmbed } from '@/lib/rag'
-import { OCR_MAX_PAGES, ocrPdfPages } from '@/lib/finance/statement-ocr'
+import { extractDocumentText } from '@/lib/documents/extract-text'
 import { put, del } from '@/lib/storage'
-import mammoth from 'mammoth'
-import { PDFParse } from 'pdf-parse'
-import { pathToFileURL } from 'node:url'
 import { NextResponse } from 'next/server'
 import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
@@ -13,11 +10,6 @@ import { withTenant } from '@/lib/db/tenant-context'
 
 export const runtime = 'nodejs'
 const MAX_BYTES = 4 * 1024 * 1024
-// process.getBuiltinModule keeps bundlers (Turbopack and webpack) from rewriting createRequire.
-const { createRequire } = process.getBuiltinModule('node:module')
-const rootRequire = createRequire(`${process.cwd()}/package.json`)
-const pdfParseRequire = createRequire(rootRequire.resolve('pdf-parse'))
-const pdfWorkerUrl = pathToFileURL(pdfParseRequire.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href
 
 /** Workspace owner's id when the caller may make this request, else null. */
 async function getUserId(request: Request) {
@@ -46,39 +38,8 @@ function splitIntoChunks(text: string) {
 }
 
 async function extractText(file: File, buffer: Buffer) {
-  const name = file.name.toLowerCase()
-  if (name.endsWith('.pdf')) {
-    PDFParse.setWorker(pdfWorkerUrl)
-    const parser = new PDFParse({ data: new Uint8Array(buffer) })
-    let text = ''
-    let pages = 0
-    try {
-      const result = await parser.getText()
-      text = (result.text ?? '').replace(/--\s*\d+\s*of\s*\d+\s*--/g, '')
-      pages = result.total ?? 0
-    } finally {
-      await parser.destroy()
-    }
-    // Scanned PDF (no text layer): read the pages with OCR inside the portal.
-    if (text.replace(/\s/g, '').length < Math.max(40, pages * 25)) {
-      const ocrParser = new PDFParse({ data: new Uint8Array(buffer) })
-      try {
-        const ocr = await ocrPdfPages(ocrParser, pages)
-        if (ocr.text.trim()) return { text: ocr.text, note: `scanned PDF read with OCR (${ocr.pagesRead} of ${pages} pages${pages > OCR_MAX_PAGES ? `, first ${OCR_MAX_PAGES} only` : ''})` }
-      } catch (error) {
-        console.error('RAG OCR failed:', (error as Error).message)
-      } finally {
-        await ocrParser.destroy()
-      }
-    }
-    return { text, note: null as string | null }
-  }
-  if (name.endsWith('.docx')) {
-    const result = await mammoth.extractRawText({ buffer })
-    return { text: result.value, note: null }
-  }
-  if (/\.(txt|md|csv)$/.test(name)) return { text: buffer.toString('utf8'), note: null }
-  throw new Error('Unsupported file type. Upload PDF, DOCX, TXT, Markdown or CSV.')
+  const { text, note } = await extractDocumentText(file.name, buffer)
+  return { text, note }
 }
 
 async function handleGET(request: Request) {

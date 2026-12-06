@@ -1,5 +1,4 @@
 import { apiAuthError } from '@/lib/require-api-user'
-import { activeGroupId } from '@/lib/groups/business-groups'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
@@ -28,13 +27,12 @@ async function handleGET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const context = crudContext(actor, searchParams)
 
-  const groupId = await activeGroupId(request, actor.userId)
   const [companies, config, lookups, insights, counts] = await Promise.all([
     db.execute(
-      sql`select id, company_code, legal_name, trade_name, city, state, status
+      // Every company with its group: the header picks the group first, then the company.
+      sql`select id, company_code, legal_name, trade_name, city, state, status, business_group_id
           from organization_master_companies
           where owner_user_id = ${actor.userId}
-          ${groupId ? sql`and business_group_id = ${groupId}` : sql``}
           order by legal_name asc
           limit 5000`,
     ),
@@ -55,6 +53,7 @@ async function handleGET(request: NextRequest) {
       city: row.city ? String(row.city) : null,
       state: row.state ? String(row.state) : null,
       status: String(row.status ?? 'Active'),
+      groupId: row.business_group_id ? String(row.business_group_id) : null,
     })),
     selectedCompanyId: context.companyId,
     lookups,

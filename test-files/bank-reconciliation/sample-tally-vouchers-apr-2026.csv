@@ -1,0 +1,10 @@
+date,vno,party,ledger,ref,amount
+"2026-04-02","RCPT-101","Sample Builders LLP","Sundry Debtors","INV 1042","118000"
+"2026-04-05","PYMT-201","Sample Contractors Pvt Ltd","Sundry Creditors","000154","-85000"
+"2026-04-07","PYMT-202","TDS Payable","TDS Payable","CHL281","-12340"
+"2026-04-10","RCPT-102","Sample Tenant","Rent Received","APRIL","45000"
+"2026-04-13","PYMT-203","Sample Cement Traders","Sundry Creditors","BILL 778","-64900"
+"2026-04-18","RCPT-103","Sample Infra Projects Ltd","Sundry Debtors","RA BILL 3","525000"
+"2026-04-22","PYMT-204","GST Payable","GST Payable","CPIN 26040012345","-48750"
+"2026-04-25","PYMT-205","Salary Payable","Salary","APRIL","-186500"
+"2026-04-29","RCPT-104","Sample Customer Two","Advance from customers","ADVANCE","75000"

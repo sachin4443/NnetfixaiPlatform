@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { activeGroupId } from '@/lib/groups/business-groups'
 import { z } from 'zod'
 import { pool } from '@/lib/db/index'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -28,13 +27,13 @@ function conflict(error: unknown) {
 async function handleGET(request: Request) {
   const user = await requireHrUser(request)
   if (!user) return apiAuthError(request)
-  const groupId = await activeGroupId(request, user.id)
   const [departments, designations, companies] = await Promise.all([
     pool.query(`SELECT d.id, d.code, d.name, d.description, d.is_active, (SELECT count(*)::int FROM hr_employees e WHERE e.department_id = d.id) AS employees
                 FROM hr_departments d WHERE d.owner_user_id = $1 ORDER BY d.name`, [user.id]),
     pool.query(`SELECT g.id, g.code, g.name, g.level, g.is_active, (SELECT count(*)::int FROM hr_employees e WHERE e.designation_id = g.id) AS employees
                 FROM hr_designations g WHERE g.owner_user_id = $1 ORDER BY g.level NULLS LAST, g.name`, [user.id]),
-    pool.query(`SELECT id, company_code, legal_name, status FROM organization_master_companies WHERE owner_user_id = $1 AND ($2::uuid IS NULL OR business_group_id = $2) ORDER BY legal_name`, [user.id, groupId]),
+    // Every company with its group: forms pick the group first, then the company.
+    pool.query(`SELECT id, company_code, legal_name, status, business_group_id FROM organization_master_companies WHERE owner_user_id = $1 ORDER BY legal_name`, [user.id]),
   ])
   return NextResponse.json({ departments: departments.rows, designations: designations.rows, companies: companies.rows })
 }

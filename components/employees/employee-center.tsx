@@ -1,5 +1,6 @@
 'use client'
 
+import { GroupCompanySelect, type PickerCompany } from '@/components/groups/group-company-select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Eye, FileText, Pencil, Plus, Printer, Search, Trash2, Upload, UserRound, X } from 'lucide-react'
 import { api, Badge, Button, Card, Field, fmtDate, fmtMoney, inputClass, Message, Table, Td } from '@/components/saas/ui'
@@ -14,6 +15,7 @@ const DOC_TYPES = ['Offer letter', 'Appointment letter', 'ID proof', 'Address pr
 
 type Row = Record<string, string | number | boolean | null | undefined>
 type Masters = { departments: Row[]; designations: Row[]; companies: Row[] }
+const pickerCompanies = (rows: Row[]): PickerCompany[] => rows.map((c) => ({ id: String(c.id), name: String(c.legal_name), code: c.company_code ? String(c.company_code) : null, groupId: c.business_group_id ? String(c.business_group_id) : null }))
 type Sensitive = { canSensitiveView: boolean; canSensitiveEdit: boolean }
 
 const FORM_FIELDS: Array<[form: string, column: string]> = [
@@ -100,9 +102,9 @@ function Directory({ masters, refresh, onOpen }: { masters: Masters; refresh: nu
         {can(SURFACE, 'export') && <Button variant="secondary" onClick={() => download('xlsx')}><Download className="size-3.5" />Excel</Button>}
         {(can(SURFACE, 'print') || can(SURFACE, 'export')) && <Button variant="secondary" onClick={() => download('pdf')}><Printer className="size-3.5" />PDF</Button>}
       </>}>
-        <div className="mb-4 grid gap-2 md:grid-cols-6">
+        <div className="mb-4 grid items-end gap-2 md:grid-cols-7">
           <label className="relative md:col-span-2"><Search className="absolute left-2.5 top-2.5 size-4 text-slate-400" /><input aria-label="Search employees" value={filters.q} onChange={(e) => set('q', e.target.value)} placeholder="Search ID, name, email, mobile, PAN" className={`${inputClass} w-full pl-8`} /></label>
-          <select aria-label="Company" value={filters.companyId} onChange={(e) => set('companyId', e.target.value)} className={inputClass}><option value="">All companies</option>{masters.companies.map((c) => <option key={String(c.id)} value={String(c.id)}>{c.legal_name}</option>)}</select>
+          <div className="md:col-span-2"><GroupCompanySelect companies={pickerCompanies(masters.companies)} value={filters.companyId} onChange={(id) => set('companyId', id)} allLabel="All companies" selectClass={`${inputClass} w-full`} labelClass="flex flex-col gap-1 text-[10px] font-semibold text-slate-500" /></div>
           <select aria-label="Department" value={filters.departmentId} onChange={(e) => set('departmentId', e.target.value)} className={inputClass}><option value="">All departments</option>{masters.departments.map((d) => <option key={String(d.id)} value={String(d.id)}>{d.name}</option>)}</select>
           <select aria-label="Status" value={filters.status} onChange={(e) => set('status', e.target.value)} className={inputClass}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
           <select aria-label="Employment type" value={filters.employmentType} onChange={(e) => set('employmentType', e.target.value)} className={inputClass}><option value="">All types</option>{EMPLOYMENT_TYPES.map((s) => <option key={s}>{s}</option>)}</select>
@@ -276,7 +278,10 @@ function EmployeeForm({ row, masters, onClose, onSaved }: { row?: Row; masters: 
         <div className="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5">
           {error && <Message tone="error">{error}</Message>}
           <section><h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-400">Employment</h3><div className="grid gap-3 md:grid-cols-3">
-            {select('companyId', 'Company *', masters.companies.map((c) => [String(c.id), String(c.legal_name)]), 'Choose company')}
+            <div className="md:col-span-2">
+              <GroupCompanySelect companies={pickerCompanies(masters.companies)} value={form.companyId ?? ''} onChange={(id) => setForm((f) => ({ ...f, companyId: id }))} required selectClass={`${inputClass} w-full ${errors.companyId ? 'border-red-400' : ''}`} labelClass="flex flex-col gap-1.5 text-xs font-semibold text-slate-600" />
+              {errors.companyId && <span className="text-[11px] font-normal text-red-600">{errors.companyId}</span>}
+            </div>
             {input('employeeCode', 'Employee ID *')}{input('fullName', 'Full name *')}
             {select('departmentId', 'Department', masters.departments.filter((d) => d.is_active || d.id === form.departmentId).map((d) => [String(d.id), String(d.name)]))}
             {select('designationId', 'Designation', masters.designations.filter((d) => d.is_active || d.id === form.designationId).map((d) => [String(d.id), String(d.name)]))}

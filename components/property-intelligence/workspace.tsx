@@ -1,5 +1,6 @@
 'use client'
 
+import { GroupCompanySelect } from '@/components/groups/group-company-select'
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Building2, ChevronDown, LandPlot, Layers, MapPin } from 'lucide-react'
@@ -34,6 +35,7 @@ export type CompanyOption = {
   city: string | null
   state: string | null
   status: string
+  groupId?: string | null
 }
 
 export type PortfolioInsights = {
@@ -238,20 +240,14 @@ export function PropertyIntelligenceWorkspace({ view, onNavigate, onNotice }: {
             <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
               <Building2 className="size-3.5 text-primary" />Company
             </span>
-            <div className="relative">
-              <select
-                value={companyId ?? ''}
-                onChange={(event) => { setCompanyId(event.target.value || null); setPropertyId(null) }}
-                className={`${inputClass} w-full appearance-none pr-9`}
-                aria-label="Select company"
-              >
-                <option value="">All companies (group view)</option>
-                {(data?.companies ?? []).map((company) => (
-                  <option key={company.id} value={company.id}>{company.name}{company.code ? ` · ${company.code}` : ''}</option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            </div>
+            <GroupCompanySelect
+              companies={(data?.companies ?? []).map((company) => ({ id: company.id, name: company.name, code: company.code, groupId: company.groupId ?? null }))}
+              value={companyId ?? ''}
+              onChange={(id) => { setCompanyId(id || null); setPropertyId(null) }}
+              allLabel="All companies (group view)"
+              selectClass={`${inputClass} w-full`}
+              labelClass="flex flex-col gap-1 text-[10px] font-semibold text-slate-500"
+            />
             <span className="text-[10px] leading-4 text-slate-400">
               {selectedCompany
                 ? `${selectedCompany.status} · ${[selectedCompany.city, selectedCompany.state].filter(Boolean).join(', ') || 'Location not recorded'}`

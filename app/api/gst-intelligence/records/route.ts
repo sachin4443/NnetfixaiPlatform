@@ -1,10 +1,11 @@
 import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, resolveGstActor } from '@/lib/gst-intelligence/api-context'
-import { createRecord, GstRecordError, listRecords } from '@/lib/gst-intelligence/crud'
+import { createRecord, listRecords } from '@/lib/gst-intelligence/crud'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
 import { getEntity } from '@/lib/gst-intelligence/registry'
 import { withTenant } from '@/lib/db/tenant-context'
+import { recordError } from '@/lib/gst-intelligence/route-helpers'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,7 +45,7 @@ async function handleGET(request: NextRequest) {
     })
     return NextResponse.json({ ...result, pages: Math.max(1, Math.ceil(result.total / result.pageSize)) })
   } catch (error) {
-    return errorResponse(error)
+    return recordError(error)
   }
 }
 
@@ -72,16 +73,8 @@ async function handlePOST(request: NextRequest) {
     const record = await createRecord(entityKey, payload, crudContext(actor, searchParams))
     return NextResponse.json({ record }, { status: 201 })
   } catch (error) {
-    return errorResponse(error)
+    return recordError(error)
   }
-}
-
-export function errorResponse(error: unknown) {
-  if (error instanceof GstRecordError) {
-    return NextResponse.json({ error: error.message, details: error.details ?? null }, { status: error.status })
-  }
-  const message = error instanceof Error ? error.message : 'Unexpected error'
-  return NextResponse.json({ error: message }, { status: 500 })
 }
 
 // Each request runs in its own organisation context (see lib/db/tenant-context.ts).

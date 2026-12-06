@@ -37,8 +37,9 @@ async function handleGET(request: NextRequest) {
     const result = await runSurface(surface, engineActor(actor, context.companyId), searchParams)
     return NextResponse.json({ surface, result })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'The engine could not complete'
-    return NextResponse.json({ error: message }, { status: 500 })
+    // Database errors stay in the server log; the browser gets a plain message.
+    console.error('GST engine surface failed:', surface, error instanceof Error ? error.message.slice(0, 500) : error)
+    return NextResponse.json({ error: 'The engine could not complete this analysis. Try again, or contact your administrator.' }, { status: 500 })
   }
 }
 

@@ -25,15 +25,14 @@ async function handleGET(request: NextRequest) {
   await ensureGstSchema()
 
   const searchParams = request.nextUrl.searchParams
-  const context = crudContext(actor, searchParams)
-
   const groupId = await activeGroupId(request, actor.userId)
+  const context = { ...crudContext(actor, searchParams), groupId }
   const [companies, jurisdictions, config, lookups, insights] = await Promise.all([
     db.execute(
-      sql`select id, company_code, legal_name, trade_name, city, state, status, gstin
+      // Every company with its group: the header picks the group first, then the company.
+      sql`select id, company_code, legal_name, trade_name, city, state, status, gstin, business_group_id
           from organization_master_companies
           where owner_user_id = ${actor.userId}
-          ${groupId ? sql`and business_group_id = ${groupId}` : sql``}
           order by legal_name asc
           limit 5000`,
     ),
@@ -57,6 +56,7 @@ async function handleGET(request: NextRequest) {
       state: row.state ? String(row.state) : null,
       status: String(row.status ?? 'Active'),
       gstin: row.gstin ? String(row.gstin) : null,
+      groupId: row.business_group_id ? String(row.business_group_id) : null,
     })),
     jurisdictions: (jurisdictions.rows as Record<string, unknown>[]).map((row) => ({
       code: String(row.jurisdiction_code),

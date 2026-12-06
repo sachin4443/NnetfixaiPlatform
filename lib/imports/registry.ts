@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import { companySchema } from '@/lib/organization-master-validation'
 import { createEmployee, employeeSchema, EmployeeError, type Access } from '@/lib/hr/employees'
 import { gstinProblem } from '@/lib/validators/gstin'
+import { DEFAULT_ROLES } from '@/lib/user-rights-catalog'
 
 /**
  * Reusable Excel import: one definition per import type. The wizard, the
@@ -289,6 +290,59 @@ const companies: ImportType = {
   },
 }
 
-export const IMPORT_TYPES: ImportType[] = [employees, simpleMaster('department'), simpleMaster('designation'), companies]
+// ── User rights: users and their role ──────────────────────────────────────
+
+const userColumns: ColumnDef[] = [
+  { key: 'name', label: 'Full name', required: true, aliases: ['name', 'user name'], example: 'Asha Verma' },
+  { key: 'email', label: 'Email', required: true, aliases: ['email id', 'login email'], example: 'asha@example.com', help: 'The address the person signs in with' },
+  { key: 'title', label: 'Designation', required: true, aliases: ['title', 'job title'], example: 'Manager' },
+  { key: 'department', label: 'Department', required: true, example: 'Finance' },
+  { key: 'company', label: 'Company', required: true, aliases: ['company code', 'company name'], example: 'ACME01', help: 'Company code or legal name from Organisation master' },
+  { key: 'role', label: 'Role', required: true, example: 'Finance Team', help: `A role from User rights, e.g. ${DEFAULT_ROLES.map((r) => r.name).join(', ')}` },
+]
+
+const users: ImportType = {
+  key: 'users',
+  label: 'Users & roles',
+  description: 'People who sign in, with the role that sets their rights (User rights → directory).',
+  surface: 'User directory',
+  columns: userColumns,
+  async check(rows, ctx, db) {
+    const [roles, existing, companyRows] = await Promise.all([
+      db.query('SELECT name FROM user_rights_roles WHERE "userId" = $1', [ctx.owner]),
+      db.query('SELECT lower(email) AS email FROM user_rights_directory_users WHERE "userId" = $1', [ctx.owner]),
+      db.query('SELECT lower(company_code) AS code, lower(legal_name) AS name, legal_name FROM organization_master_companies WHERE owner_user_id = $1', [ctx.owner]),
+    ])
+    // Roles are created the first time User rights opens; the defaults always count.
+    const roleNames = new Map([...DEFAULT_ROLES.map((r) => r.name), ...roles.rows.map((r) => String(r.name))].map((name) => [name.toLowerCase(), name]))
+    const taken = new Set(existing.rows.map((r) => r.email))
+    const results = rows.map((row): Checked => {
+      const errors: string[] = []
+      const email = lower(row.email)
+      if (!row.name?.trim() || row.name.trim().length < 2) errors.push('Full name is required.')
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Email is not valid.')
+      else if (taken.has(email)) errors.push(`${row.email} is already in the user directory.`)
+      if (!row.title?.trim()) errors.push('Designation is required.')
+      if (!row.department?.trim()) errors.push('Department is required.')
+      const company = companyRows.rows.find((c) => c.code === lower(row.company) || c.name === lower(row.company))
+      if (!row.company?.trim()) errors.push('Company is required.')
+      else if (!company) errors.push(`Company "${row.company}" is not in Organisation master.`)
+      const role = roleNames.get(lower(row.role))
+      if (!role) errors.push(`Role "${row.role}" does not exist. Use one of: ${[...roleNames.values()].join(', ')}.`)
+      return { errors, value: { name: row.name?.trim(), email, title: row.title?.trim(), department: row.department?.trim(), company: company?.legal_name ?? row.company?.trim(), role } }
+    })
+    flagDuplicates(rows, results, 'email', 'Email')
+    return results
+  },
+  async insert(db, value, ctx) {
+    const v = value as { name: string; email: string; title: string; department: string; company: string; role: string }
+    await db.query(
+      `INSERT INTO user_rights_directory_users ("userId", name, email, title, department, company, role, status, mfa, "lastSeen")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Pending', false, 'Invitation not sent')`,
+      [ctx.owner, v.name, v.email, v.title, v.department, v.company, v.role])
+  },
+}
+
+export const IMPORT_TYPES: ImportType[] = [employees, simpleMaster('department'), simpleMaster('designation'), companies, users]
 export const importType = (key: string) => IMPORT_TYPES.find((t) => t.key === key) ?? null
 

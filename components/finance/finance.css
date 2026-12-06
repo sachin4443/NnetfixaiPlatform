@@ -255,6 +255,15 @@
 .fin-head select {
   max-width: 220px;
 }
+/* Group → company picker in the header: label above each select. */
+.fin-head .fin-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.8;
+}
 .fin details {
   margin: 10px 0;
 }

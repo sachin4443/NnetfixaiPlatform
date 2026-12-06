@@ -679,6 +679,65 @@ export async function seedGstReferenceData(ownerUserId: string): Promise<void> {
     requirementRows(ownerUserId),
     ['owner_user_id', 'requirement_id'],
   )
+
+  // 10. Versions and relationships, so "law as of a date" has a timeline to
+  // read. Each document and provision gets a baseline version 1 from its
+  // commencement; the operative text stays empty until it is ingested.
+  await seedVersionsAndRelationships(ownerUserId)
+}
+
+/** Sections inserted after 2017, with the date the insertion took effect. */
+const LATER_INSERTIONS: Record<string, string> = {
+  '74A': '2024-11-01', // Finance (No. 2) Act, 2024 — demands from FY 2024-25
+  '128A': '2024-11-01', // Finance (No. 2) Act, 2024 — waiver of interest and penalty
+}
+
+async function seedVersionsAndRelationships(ownerUserId: string): Promise<void> {
+  await db.execute(sql`
+    insert into gst.legal_document_versions (owner_user_id, document_id, version_number, version_label, effective_from, change_summary, verification_status, publication_status)
+    select d.owner_user_id, d.id, 1, 'Baseline (as registered)', coalesce(d.effective_from, d.commencement_date, d.original_date, date '2017-07-01'),
+           'Baseline version registered with the library. Ingest the official text to replace it.',
+           case when d.verification_status in ('UNVERIFIED', 'SOURCE_VERIFIED', 'LEGAL_REVIEWED', 'REJECTED', 'SUPERSEDED') then d.verification_status else 'UNVERIFIED' end,
+           case when d.publication_status in ('DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED', 'WITHDRAWN') then d.publication_status else 'DRAFT' end
+    from gst.legal_documents d
+    where d.owner_user_id = ${ownerUserId}
+      and not exists (select 1 from gst.legal_document_versions v where v.document_id = d.id)
+    on conflict (document_id, version_number) do nothing`)
+
+  const insertions = Object.entries(LATER_INSERTIONS)
+  const insertionCase = insertions.length
+    ? sql.join(insertions.map(([section, date]) => sql`when p.provision_reference = ${`CGST Act, 2017 — Section ${section}`} then ${date}::date`), sql` `)
+    : sql``
+  await db.execute(sql`
+    insert into gst.provision_versions (owner_user_id, provision_id, version_number, effective_from, source_document_version_id, change_type, change_summary, verification_status)
+    select p.owner_user_id, p.id, 1,
+           case ${insertionCase} else coalesce(d.effective_from, d.commencement_date, date '2017-07-01') end,
+           dv.id,
+           case ${insertionCase ? sql`when p.provision_reference in (${sql.join(insertions.map(([section]) => sql`${`CGST Act, 2017 — Section ${section}`}`), sql`, `)}) then 'INSERTION'` : sql``} else 'COMMENCEMENT' end,
+           'Baseline version. Operative text pending ingestion from India Code or the CBIC portal.',
+           'UNVERIFIED'
+    from gst.legal_provisions p
+    join gst.legal_documents d on d.id = p.document_id
+    left join gst.legal_document_versions dv on dv.document_id = d.id and dv.version_number = 1
+    where p.owner_user_id = ${ownerUserId}
+      and not exists (select 1 from gst.provision_versions v where v.provision_id = p.id)
+    on conflict (provision_id, version_number) do nothing`)
+
+  const links: [string, string, string, string][] = [
+    ['CGST-RULES-2017', 'CGST-ACT-2017', 'RULE_UNDER_ACT', 'The CGST Rules are made under Section 164 of the CGST Act.'],
+    ['RATE-NOTIF-1-2017', 'CGST-ACT-2017', 'IMPLEMENTS', 'Goods rate notification issued under Section 9(1) of the CGST Act.'],
+    ['RATE-NOTIF-11-2017', 'CGST-ACT-2017', 'IMPLEMENTS', 'Services rate notification issued under Section 9(1) of the CGST Act.'],
+    ['CGST-ACT-2017', 'CONST-101ST-AMENDMENT', 'DEPENDS_ON', 'Article 246A, inserted by the 101st Amendment, gives Parliament the power to levy GST.'],
+  ]
+  for (const [from, to, type, evidence] of links) {
+    await db.execute(sql`
+      insert into gst.legal_relationships (owner_user_id, from_document_id, to_document_id, relationship_type, jurisdiction_code, confidence, evidence, notes)
+      select ${ownerUserId}, f.id, t.id, ${type}, 'IN-CENTRAL', 1, ${evidence}, 'Registered at seed'
+      from gst.legal_documents f, gst.legal_documents t
+      where f.owner_user_id = ${ownerUserId} and f.document_code = ${from}
+        and t.owner_user_id = ${ownerUserId} and t.document_code = ${to}
+        and not exists (select 1 from gst.legal_relationships r where r.from_document_id = f.id and r.to_document_id = t.id and r.relationship_type = ${type})`)
+  }
 }
 
 let seededFor = new Set<string>()

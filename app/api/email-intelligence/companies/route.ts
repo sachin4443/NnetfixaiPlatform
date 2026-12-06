@@ -28,8 +28,12 @@ async function handleGET(request: Request) {
     const limit = parseInteger(url.searchParams.get('limit'), 200, 500)
     const term = (url.searchParams.get('q') ?? '').trim().toLowerCase()
 
-    const groupId = await activeGroupId(request, actor.id)
+    // ?all=1 (forms that pick the group first) lists every company with its group.
+    const everyGroup = url.searchParams.get('all') === '1'
+    const groupId = everyGroup ? null : await activeGroupId(request, actor.id)
     const inGroup = groupId ? new Set(await groupCompanyIds(actor.id, groupId)) : null
+    const groupOf = new Map((await db.select({ id: organizationMasterCompanies.id, groupId: organizationMasterCompanies.businessGroupId })
+      .from(organizationMasterCompanies).where(eq(organizationMasterCompanies.ownerUserId, actor.id))).map((row) => [row.id, row.groupId]))
     const companies = (await loadCompanyMaster(actor.id)).filter((c) => !inGroup || inGroup.has(c.id))
     const filtered = term
       ? companies.filter((c) => `${c.legalName} ${c.tradeName ?? ''} ${c.companyCode ?? ''} ${c.website ?? ''} ${c.email ?? ''}`.toLowerCase().includes(term))
@@ -68,6 +72,7 @@ async function handleGET(request: Request) {
       companies: filtered.slice(0, limit).map((company) => ({
         id: company.id,
         legalName: company.legalName,
+        groupId: groupOf.get(company.id) ?? null,
         tradeName: company.tradeName,
         companyCode: company.companyCode,
         website: company.website,

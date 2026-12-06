@@ -4,7 +4,7 @@ import { crudContext, resolveGstActor } from '@/lib/gst-intelligence/api-context
 import { deleteRecord, getRecord, updateRecord } from '@/lib/gst-intelligence/crud'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
 import { getEntity } from '@/lib/gst-intelligence/registry'
-import { errorResponse } from '../../../records/route'
+import { recordError } from '@/lib/gst-intelligence/route-helpers'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +22,7 @@ async function handleGET(request: NextRequest, context: RouteContext) {
   try {
     return NextResponse.json({ record: await getRecord(entity, id, crudContext(actor, request.nextUrl.searchParams)) })
   } catch (error) {
-    return errorResponse(error)
+    return recordError(error)
   }
 }
 
@@ -40,7 +40,7 @@ async function handlePATCH(request: NextRequest, context: RouteContext) {
   try {
     return NextResponse.json({ record: await updateRecord(entity, id, body, crudContext(actor, request.nextUrl.searchParams)) })
   } catch (error) {
-    return errorResponse(error)
+    return recordError(error)
   }
 }
 
@@ -55,7 +55,7 @@ async function handleDELETE(request: NextRequest, context: RouteContext) {
   try {
     return NextResponse.json(await deleteRecord(entity, id, crudContext(actor, request.nextUrl.searchParams)))
   } catch (error) {
-    return errorResponse(error)
+    return recordError(error)
   }
 }
 

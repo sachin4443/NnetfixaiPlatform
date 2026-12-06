@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm'
+import { companyCondition } from './scope'
 import { db } from '@/lib/db/index'
 import {
   BLOCKED_CREDIT_CATEGORIES,
@@ -1593,9 +1594,9 @@ export async function computeCommandInsights(actor: EngineActor): Promise<Comman
     counts[entity.key] = 0
   }
   const countParts = ENTITIES.map((entity) => {
-    const scoped = entity.scope === 'company' && hasCompany
+    const scoped = hasCompany ? companyCondition(entity, actor.companyId) : null
     return sql`select ${entity.key} as entity, count(*)::int as total from ${sql.join(entity.table.split('.').map((part) => sql.identifier(part)), sql`.`)}
-               where owner_user_id = ${ownerUserId}${scoped ? companyFilter : sql``}`
+               where owner_user_id = ${ownerUserId}${scoped ? sql` and ${scoped}` : sql``}`
   })
   const countRows = await query(sql.join(countParts, sql` union all `))
   for (const row of countRows as { entity: string; total: number }[]) counts[row.entity] = num(row.total)

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { Building2, MapPin, ReceiptIndianRupee } from 'lucide-react'
+import { MapPin, ReceiptIndianRupee } from 'lucide-react'
+import { GroupCompanySelect } from '@/components/groups/group-company-select'
 import { GST_MENU_VIEWS, GST_MENUS } from '@/lib/gst-intelligence/constants'
 import type { CommandInsights } from '@/lib/gst-intelligence/engines'
 import { menuByView, resolveTarget } from './menu-map'
@@ -28,9 +29,10 @@ export function isGstIntelligenceView(view: string): boolean {
 }
 
 type Bootstrap = {
-  companies: { id: string; name: string; gstin: string | null }[]
+  companies: { id: string; name: string; code: string; gstin: string | null; groupId: string | null }[]
   jurisdictions: { code: string; name: string; type: string }[]
-  statutoryJurisdictions: { code: string; name: string; type: string }[]
+  /** How many jurisdictions the statute defines (28 states, 8 UTs and the Centre). */
+  statutoryJurisdictions: number
   selectedCompanyId: string | null
   selectedJurisdictionCode: string | null
   lookups: Lookups
@@ -115,7 +117,7 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
     engineConfig: data.engineConfig,
     agents: data.agents,
     mcpTools: data.mcpTools,
-    jurisdictions: data.statutoryJurisdictions,
+    jurisdictions: data.jurisdictions,
     scope,
     onNotice,
     onNavigate,
@@ -137,19 +139,16 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-col gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-            <span className="flex items-center gap-1.5"><Building2 className="size-3" />Company</span>
-            <select
+          <div className="sm:w-[30rem]">
+            <GroupCompanySelect
+              companies={data.companies.map((company) => ({ id: company.id, name: company.name, code: company.gstin, groupId: company.groupId }))}
               value={companyId ?? ''}
-              onChange={(event) => { setCompanyId(event.target.value || null); setBootstrapped(true) }}
-              className={`${inputClass} w-full sm:w-60`}
-            >
-              <option value="">All companies</option>
-              {data.companies.map((company) => (
-                <option key={company.id} value={company.id}>{company.name}{company.gstin ? ` · ${company.gstin}` : ''}</option>
-              ))}
-            </select>
-          </label>
+              onChange={(id) => { setCompanyId(id || null); setBootstrapped(true) }}
+              allLabel="All companies"
+              selectClass={`${inputClass} w-full`}
+              labelClass="flex flex-col gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500"
+            />
+          </div>
 
           <label className="flex flex-col gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
             <span className="flex items-center gap-1.5"><MapPin className="size-3" />Jurisdiction</span>
@@ -159,7 +158,7 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
               className={`${inputClass} w-full sm:w-56`}
             >
               <option value="">All jurisdictions</option>
-              {data.statutoryJurisdictions.map((jurisdiction) => (
+              {data.jurisdictions.map((jurisdiction) => (
                 <option key={jurisdiction.code} value={jurisdiction.code}>{jurisdiction.name}</option>
               ))}
             </select>

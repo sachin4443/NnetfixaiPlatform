@@ -1,4 +1,5 @@
 "use client";
+import { GroupCompanySelect } from "@/components/groups/group-company-select";
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import {
@@ -86,7 +87,7 @@ export function FinanceWorkspace({
     [busy, setBusy] = useState(false),
     [notice, n] = useState("");
   const { data: companies, error: companyError } = useSWR<
-    { id: string; name: string }[]
+    { id: string; name: string; groupId: string | null }[]
   >("/api/finance", fetcher);
   const company = selected || companies?.[0]?.id || "",
     companyName = companies?.find((c) => c.id === company)?.name || "";
@@ -251,23 +252,20 @@ export function FinanceWorkspace({
           NETFIX / FINANCE OS
         </div>
         <div className="fin-head">
-          <select
-            aria-label="Finance company"
-            disabled={busy}
+          <GroupCompanySelect
+            companies={(companies ?? []).map((c) => ({ id: c.id, name: c.name, groupId: c.groupId }))}
             value={company}
-            onChange={(e) => {
-              select(e.target.value);
+            onChange={(id) => {
+              select(id);
               setEditing("");
               n("");
             }}
-          >
-            {!companies?.length && <option value="">Company workspace</option>}
-            {companies?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            disabled={busy}
+            selectClass="fin-company-select"
+            labelClass="fin-picker"
+            groupLabel="Group"
+            companyLabel="Finance company"
+          />
           <select
             aria-label="Financial year"
             disabled={busy}

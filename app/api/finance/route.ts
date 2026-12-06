@@ -23,7 +23,6 @@ import { reconcile, mask, financeGroups } from "@/lib/finance-engine";
 import { readPdfStatement, SCANNED_PDF_MESSAGE } from "@/lib/finance/statement-pdf";
 import { tallyVouchersFor } from "@/lib/finance/tally-vouchers";
 import { withTenant } from '@/lib/db/tenant-context'
-import { activeGroupId } from '@/lib/groups/business-groups'
 const banks = sections.banking,
   fail = (error: string, status = 400) =>
     NextResponse.json({ error }, { status });
@@ -85,12 +84,12 @@ async function handleGET(req: Request) {
     id = url.searchParams.get("company"),
     fy = url.searchParams.get("fy") || "";
   if (!id) {
-    const groupId = await activeGroupId(req, user.id);
+    // Every company with its group: the header picks the group first, then the company.
     return NextResponse.json(
       await db
-        .select({ id: companies.id, name: companies.legalName })
+        .select({ id: companies.id, name: companies.legalName, groupId: companies.businessGroupId })
         .from(companies)
-        .where(groupId ? and(eq(companies.ownerUserId, user.id), eq(companies.businessGroupId, groupId)) : eq(companies.ownerUserId, user.id))
+        .where(eq(companies.ownerUserId, user.id))
         .orderBy(companies.legalName),
     );
   }

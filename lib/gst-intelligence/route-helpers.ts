@@ -9,6 +9,13 @@ export function workflowError(error: unknown, label: string) {
   return NextResponse.json({ error: `The ${label} could not be completed. Try again, or contact your administrator.` }, { status: 500 })
 }
 
+/** Record CRUD errors: validation messages and their details go back; anything else is logged. */
+export function recordError(error: unknown) {
+  if (error instanceof GstRecordError) return NextResponse.json({ error: error.message, details: error.details ?? null }, { status: error.status })
+  console.error('GST record operation failed:', error instanceof Error ? error.message.slice(0, 500) : error)
+  return NextResponse.json({ error: 'The record could not be saved. Try again, or contact your administrator.' }, { status: 500 })
+}
+
 export async function fileFrom(form: FormData, key: string): Promise<{ name: string; buffer: Buffer } | null> {
   const value = form.get(key)
   if (!value || typeof value === 'string') return null

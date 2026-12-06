@@ -1,6 +1,7 @@
 import { sql, and, asc, desc, isNull, or, type SQL } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { getEntity, fieldsByColumn, type EntitySpec, type FieldSpec } from './registry'
+import { companyCondition, COMPANY_VIA_PARENT } from './scope'
 
 /**
  * Generic record engine for the GST Intelligence module.
@@ -140,7 +141,8 @@ async function nextCode(entity: EntitySpec, ctx: CrudContext): Promise<string> {
   const prefix = `${entity.codePrefix}-${year}-`
   const table = tableRef(entity.table)
   const column = sql.identifier(entity.codeField)
-  const scoped = entity.scope === 'company' && ctx.companyId ? sql` and company_id = ${ctx.companyId}` : sql``
+  const companyScope = companyCondition(entity, ctx.companyId)
+  const scoped = companyScope ? sql` and ${companyScope}` : sql``
   const result = await db.execute(
     sql`select count(*)::int as total from ${table}
         where ${column} like ${`${prefix}%`} and owner_user_id = ${ctx.userId}${scoped}`,
@@ -158,7 +160,8 @@ async function nextCode(entity: EntitySpec, ctx: CrudContext): Promise<string> {
  * from the payload without checking ownership.
  */
 async function assertScope(entity: EntitySpec, values: Record<string, unknown>, ctx: CrudContext): Promise<void> {
-  if (entity.scope === 'company') {
+  // Child rows (a reconciliation line, an allegation, a finding) take their company from the parent.
+  if (entity.scope === 'company' && !COMPANY_VIA_PARENT[entity.key]) {
     const companyId = (values.company_id as string | null) ?? ctx.companyId ?? null
     if (!companyId) throw new GstRecordError('Select a company before creating this record')
     const owned = await db.execute(
@@ -182,9 +185,8 @@ async function assertScope(entity: EntitySpec, values: Record<string, unknown>, 
 
 function scopeFilters(entity: EntitySpec, ctx: CrudContext): SQL[] {
   const filters: SQL[] = []
-  if (entity.scope === 'company' && ctx.companyId) {
-    filters.push(sql`${sql.identifier('company_id')} = ${ctx.companyId}`)
-  }
+  const company = companyCondition(entity, ctx.companyId)
+  if (company) filters.push(company)
   if (entity.scope === 'jurisdiction' && ctx.jurisdictionCode && entity.columns.some((field) => field.column === 'jurisdiction_code')) {
     filters.push(sql`${sql.identifier('jurisdiction_code')} = ${ctx.jurisdictionCode}`)
   }

@@ -201,8 +201,8 @@ async function handlePOST(request: NextRequest) {
 
     return NextResponse.json({ mode, calculation, config, savedId })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'The calculation could not be completed'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('GST calculation failed:', error instanceof Error ? error.message.slice(0, 500) : error)
+    return NextResponse.json({ error: 'The calculation could not be completed. Check the inputs, or contact your administrator.' }, { status: 500 })
   }
 }
 

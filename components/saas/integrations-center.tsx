@@ -1,5 +1,6 @@
 'use client'
 
+import { GroupCompanySelect } from '@/components/groups/group-company-select'
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { exportRows } from './export'
@@ -45,9 +46,9 @@ function TallyPanel() {
   }, [])
   useEffect(() => { void load() }, [load])
   // Companies of the chosen group, so a connection can feed one company's books (finance reconciliation).
-  const [portalCompanies, setPortalCompanies] = useState<Array<{ id: string; legalName: string }>>([])
+  const [portalCompanies, setPortalCompanies] = useState<Array<{ id: string; legalName: string; businessGroupId?: string | null }>>([])
   useEffect(() => {
-    void api<{ companies: Array<{ id: string; legalName: string }> }>('/api/organization-master?resource=companies').then((r) => { if (r.ok) setPortalCompanies(r.data.companies ?? []) })
+    void api<{ companies: Array<{ id: string; legalName: string; businessGroupId?: string | null }> }>('/api/organization-master?resource=companies&group=all').then((r) => { if (r.ok) setPortalCompanies(r.data.companies ?? []) })
   }, [])
 
   const save = async () => {
@@ -92,7 +93,7 @@ function TallyPanel() {
               <Field label="Tally computer (name or IP)"><input className={inputClass} value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} placeholder="192.168.1.20" /></Field>
               <Field label="Port"><input className={inputClass} type="number" value={form.port} onChange={(e) => setForm({ ...form, port: Number(e.target.value) })} /></Field>
               <Field label="Company in Tally" hint="Exactly as in Tally. Empty = the company open in Tally."><input className={inputClass} value={form.tallyCompany} onChange={(e) => setForm({ ...form, tallyCompany: e.target.value })} /></Field>
-              <Field label="Portal company" hint="Vouchers of this connection are used in this company's bank reconciliation."><select aria-label="Portal company" className={inputClass} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}><option value="">Not linked</option>{form.companyId && !portalCompanies.some((p) => p.id === form.companyId) && <option value={form.companyId}>(company of another group)</option>}{portalCompanies.map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}</select></Field>
+              <div className="md:col-span-2"><GroupCompanySelect companies={portalCompanies.map((p) => ({ id: p.id, name: p.legalName, groupId: p.businessGroupId ?? null }))} value={form.companyId} onChange={(id) => setForm({ ...form, companyId: id })} allLabel="Not linked" companyLabel="Portal company" selectClass={`${inputClass} w-full`} labelClass="flex flex-col gap-1.5 text-xs font-semibold text-slate-600" /><span className="mt-1 block text-[11px] text-slate-400">Vouchers of this connection are used in this company&apos;s bank reconciliation.</span></div>
               <Field label="Sync vouchers from" hint="Default: start of the financial year."><input className={inputClass} type="date" value={form.syncFrom} onChange={(e) => setForm({ ...form, syncFrom: e.target.value })} /></Field>
               <Field label="Status"><select className={inputClass} value={form.enabled ? 'on' : 'off'} onChange={(e) => setForm({ ...form, enabled: e.target.value === 'on' })}><option value="on">Enabled</option><option value="off">Disabled</option></select></Field>
             </div>

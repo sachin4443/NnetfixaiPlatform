@@ -20,7 +20,10 @@ import {
 } from "@/lib/db/finance";
 import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 import { reconcile, mask, financeGroups } from "@/lib/finance-engine";
+import { readPdfStatement, SCANNED_PDF_MESSAGE } from "@/lib/finance/statement-pdf";
+import { tallyVouchersFor } from "@/lib/finance/tally-vouchers";
 import { withTenant } from '@/lib/db/tenant-context'
+import { activeGroupId } from '@/lib/groups/business-groups'
 const banks = sections.banking,
   fail = (error: string, status = 400) =>
     NextResponse.json({ error }, { status });
@@ -28,7 +31,7 @@ const uuid = z.string().uuid(),
   short = z.string().trim().min(1).max(120),
   money = z.string().regex(/^-?\d{1,13}(\.\d{1,2})?$/),
   day = z.iso.date(),
-  rows = <T extends z.ZodType>(schema: T) => z.array(schema).min(1).max(1000);
+  rows = <T extends z.ZodType>(schema: T) => z.array(schema).min(1).max(5000);
 const lineInput = z.object({
   date: day,
   narration: z.string().trim().min(1).max(600).transform(mask),
@@ -60,6 +63,8 @@ async function companyFor(owner: string, id: string) {
     .where(and(eq(companies.ownerUserId, owner), eq(companies.id, id)));
   return c;
 }
+export const maxDuration = 300;
+const PDF_DONE = "OCR imported · review required";
 const ocrGatewayConfigured = () =>
   Boolean(process.env.N8N_BASE_URL && process.env.N8N_WEBHOOK_SECRET);
 const scoped = (
@@ -79,14 +84,16 @@ async function handleGET(req: Request) {
   const url = new URL(req.url),
     id = url.searchParams.get("company"),
     fy = url.searchParams.get("fy") || "";
-  if (!id)
+  if (!id) {
+    const groupId = await activeGroupId(req, user.id);
     return NextResponse.json(
       await db
         .select({ id: companies.id, name: companies.legalName })
         .from(companies)
-        .where(eq(companies.ownerUserId, user.id))
+        .where(groupId ? and(eq(companies.ownerUserId, user.id), eq(companies.businessGroupId, groupId)) : eq(companies.ownerUserId, user.id))
         .orderBy(companies.legalName),
     );
+  }
   if (!(await companyFor(user.id, id)))
     return fail("Company unavailable.", 404);
   const o = user.id;
@@ -229,7 +236,7 @@ async function handlePOST(req: Request) {
   if (!user) return apiAuthError(req);
   const origin = req.headers.get("origin");
   if (origin && !isAllowedOrigin(origin, req)) return fail("Origin not allowed.", 403);
-  if (Number(req.headers.get("content-length")) > 4_000_000)
+  if (Number(req.headers.get("content-length")) > 6_000_000)
     return fail("Request too large.", 413);
   let blob: string | undefined;
   try {
@@ -278,14 +285,44 @@ async function handlePOST(req: Request) {
     }
     if (action === "ocr") {
       const id = uuid.parse(data.id);
-      // Checked before the row is touched: an unconfigured gateway is the
-      // common failure and must not flip the statement into a pending state
-      // that then has to be rolled back.
+      // 1. Read the PDF's text layer inside the portal (bank e-statements).
+      const [waiting] = await db
+        .select({ path: statements.path, fy: statements.fy, ps: statements.periodStart, pe: statements.periodEnd })
+        .from(statements)
+        .where(and(scoped(statements, owner, company), eq(statements.id, id), eq(statements.status, "Awaiting PDF extraction")));
+      if (!waiting)
+        return fail("This statement is not waiting for extraction. It has already been read, or no PDF is stored for it.", 409);
+      let pdf: Awaited<ReturnType<typeof readPdfStatement>>;
+      try {
+        const f = await readPrivate(waiting.path, { access: "private" });
+        if (!f?.stream) throw Error("no file");
+        pdf = await readPdfStatement(new Uint8Array(await new Response(f.stream).arrayBuffer()));
+      } catch {
+        return fail("The stored PDF could not be read (missing, damaged or password-protected). Upload an unlocked copy.", 422);
+      }
+      if (pdf.rows.length) {
+        const inside = pdf.rows.filter((r) => r.date >= waiting.ps && r.date <= waiting.pe);
+        const outside = pdf.rows.length - inside.length;
+        if (!inside.length)
+          return fail(`None of the ${pdf.rows.length} lines read from the PDF fall in the statement period (${waiting.ps} to ${waiting.pe}). Edit the statement record's period and read it again.`);
+        const result = await db.transaction(async (tx) => {
+          const [locked] = await tx
+            .update(statements)
+            .set({ status: PDF_DONE, updated: new Date() })
+            .where(and(scoped(statements, owner, company), eq(statements.id, id), eq(statements.status, "Awaiting PDF extraction")))
+            .returning({ id: statements.id });
+          if (!locked) return null;
+          await tx.insert(lines).values(inside.map((r) => ({ date: r.date, narration: r.narration, amount: r.amount, ...scope, fy: waiting.fy, statement: id })));
+          const text = `PDF read in the portal · ${inside.length} bank lines saved${outside ? ` · ${outside} outside the statement period left out` : ""}${pdf.warnings.length ? ` · ${pdf.warnings.length} warning(s)` : ""}`;
+          await tx.insert(log).values({ ownerUserId: owner, organizationId: company, sectionKey: "finance", recordId: id, action, summary: text, actorEmail: user.email });
+          return text;
+        });
+        if (!result) return fail("This statement was read meanwhile.", 409);
+        return NextResponse.json({ id, lines: inside.length, warnings: pdf.warnings, message: [result, ...pdf.warnings].join(" ") });
+      }
+      // 2. Nothing read, even with OCR: the outside OCR gateway is the last resort.
       if (!ocrGatewayConfigured())
-        return fail(
-          "OCR gateway is not configured. Set N8N_BASE_URL and N8N_WEBHOOK_SECRET for this environment, then send the PDF again. Nothing was dispatched.",
-          503,
-        );
+        return fail(pdf.scanned ? SCANNED_PDF_MESSAGE : "No bank lines could be found in this PDF. Upload the statement as Excel or CSV instead.", 422);
       const job = randomUUID();
       const [s] = await db
         .update(statements)
@@ -474,11 +511,19 @@ async function handlePOST(req: Request) {
           const buf = Buffer.from(await file.arrayBuffer());
           if (format === "pdf" && buf.subarray(0, 5).toString() !== "%PDF-")
             throw Error("Invalid PDF.");
-          const items = format === "pdf" ? [] : rows(lineInput).parse(data),
-            outside = items.filter((x) => x.date < ps || x.date > pe).length;
+          let pdfNote = "";
+          let items: z.infer<typeof lineInput>[] = [];
+          if (format === "pdf") {
+            let pdf: Awaited<ReturnType<typeof readPdfStatement>> | null = null;
+            try { pdf = await readPdfStatement(new Uint8Array(buf)); } catch { pdf = null; }
+            if (!pdf) throw Error("Invalid PDF: it could not be read. Check whether it is password-protected.");
+            items = pdf.rows.map((r) => lineInput.parse({ date: r.date, narration: r.narration, amount: r.amount }));
+            pdfNote = pdf.scanned && !items.length ? " · scanned PDF: no lines could be read, kept for OCR" : pdf.scanned ? ` · scanned PDF read with OCR (confidence ${pdf.ocrConfidence ?? 0}%): check the lines` : items.length ? ` · read from the PDF${pdf.warnings.length ? ` (${pdf.warnings.length} warning(s))` : ""}` : " · no bank lines found in the PDF";
+          } else items = rows(lineInput).parse(data);
+          const outside = items.filter((x) => x.date < ps || x.date > pe).length;
           if (outside)
             throw Error(
-              `Line dates fall outside the statement period (${outside} rows).`,
+              `Line dates fall outside the statement period (${outside} rows). Set the period to cover every line.`,
             );
           const digest = createHash("sha256").update(buf).digest("hex");
           const path = `finance/${company}/${randomUUID()}.${format}`;
@@ -493,7 +538,7 @@ async function handlePOST(req: Request) {
               fy: year,
               periodStart: ps,
               periodEnd: pe,
-              status: items.length ? "Imported" : "Awaiting PDF extraction",
+              status: items.length ? (format === "pdf" ? PDF_DONE : "Imported") : "Awaiting PDF extraction",
             })
             .onConflictDoNothing()
             .returning({ id: statements.id });
@@ -515,7 +560,7 @@ async function handlePOST(req: Request) {
                   statement: st.id,
                 })),
               );
-          summary = `Statement stored privately · FY ${year} · ${items.length} lines imported`;
+          summary = `Statement stored privately · FY ${year} · ${items.length} lines imported${pdfNote}`;
         } else if (action === "statement-update") {
           const sid = uuid.parse(data.id),
             year = get("fy");
@@ -613,24 +658,38 @@ async function handlePOST(req: Request) {
             .returning({ id: invoices.id });
           summary = `Imported ${inserted.length} invoices from ${source} · FY ${year}`;
         } else if (action === "match") {
+          const year = get("fy");
+          // Vouchers synced from Tally for this company join the imported ones.
+          const fromTally = await tallyVouchersFor(owner, company, year || undefined);
+          let tallyAdded = 0;
+          for (let i = 0; i < fromTally.length; i += 500) {
+            const added = await tx
+              .insert(vouchers)
+              .values(fromTally.slice(i, i + 500).map((x) => ({ ...x, ...scope })))
+              .onConflictDoNothing()
+              .returning({ id: vouchers.id });
+            tallyAdded += added.length;
+          }
           const l = await tx
               .select()
               .from(lines)
-              .where(scoped(lines, owner, company))
+              .where(and(scoped(lines, owner, company), year ? eq(lines.fy, year) : undefined))
               .orderBy(lines.id)
-              .limit(1001),
+              .limit(5001),
             v = await tx
               .select()
               .from(vouchers)
-              .where(scoped(vouchers, owner, company))
+              .where(and(scoped(vouchers, owner, company), year ? eq(vouchers.fy, year) : undefined))
               .orderBy(vouchers.id)
-              .limit(1001);
-          if (l.length > 1000 || v.length > 1000)
+              .limit(5001);
+          if (l.length > 5000 || v.length > 5000)
             throw Error(
-              "This interactive run supports up to 1,000 lines and vouchers.",
+              "This run supports up to 5,000 bank lines and 5,000 vouchers. Choose one financial year in the header.",
             );
-          if (!l.length || !v.length)
-            throw Error("Import both bank lines and Tally vouchers first.");
+          if (!l.length)
+            throw Error(`Import bank lines first: no bank statement lines${year ? ` for FY ${year}` : ""} yet (Banking → Statement Upload).`);
+          if (!v.length)
+            throw Error(`Import book vouchers first: no vouchers${year ? ` for FY ${year}` : ""} yet. Import a Tally voucher file here, or link a Tally connection to this company in Integrations → Tally and sync it.`);
           const existing = await tx
             .select({ line: matches.line, voucher: matches.voucher })
             .from(matches)
@@ -659,7 +718,8 @@ async function handlePOST(req: Request) {
                 .onConflictDoNothing()
                 .returning({ id: matches.id })
             : [];
-          summary = `Reconciliation completed · ${inserted.length} new matches`;
+          const open = l.length - existing.length - inserted.length;
+          summary = `Reconciliation completed · ${inserted.length} new matches · ${Math.max(0, open)} bank lines still unmatched${tallyAdded ? ` · ${tallyAdded} vouchers taken from Tally` : ""}`;
         } else if (action === "approve") {
           const [m] = await tx
             .update(matches)
@@ -678,6 +738,46 @@ async function handlePOST(req: Request) {
             .returning({ id: matches.id });
           if (!m) throw Error("Match unavailable for approval.");
           summary = "Match approved internally; no Tally write performed";
+        } else if (action === "reject") {
+          // Takes back a suggested match so the line and voucher can match again.
+          const [m] = await tx
+            .delete(matches)
+            .where(
+              and(
+                eq(matches.id, uuid.parse(data.id)),
+                inArray(matches.status, ["Probable", "Cleared"]),
+                scoped(matches, owner, company),
+              ),
+            )
+            .returning({ id: matches.id });
+          if (!m) throw Error("Match unavailable: approved matches cannot be rejected.");
+          summary = "Suggested match rejected; line returned to unreconciled";
+        } else if (action === "statement-delete") {
+          const sid = uuid.parse(data.id);
+          const own = await tx
+            .select({ id: lines.id })
+            .from(lines)
+            .where(and(scoped(lines, owner, company), eq(lines.statement, sid)));
+          const approved = own.length
+            ? await tx
+                .select({ id: matches.id })
+                .from(matches)
+                .where(and(scoped(matches, owner, company), inArray(matches.line, own.map((x) => x.id)), eq(matches.status, "Approved")))
+                .limit(1)
+            : [];
+          if (approved.length)
+            throw Error("This statement has approved matches. It cannot be deleted.");
+          if (own.length) {
+            await tx.delete(matches).where(and(scoped(matches, owner, company), inArray(matches.line, own.map((x) => x.id))));
+            await tx.delete(lines).where(and(scoped(lines, owner, company), eq(lines.statement, sid)));
+          }
+          const [st] = await tx
+            .delete(statements)
+            .where(and(scoped(statements, owner, company), eq(statements.id, sid)))
+            .returning({ path: statements.path });
+          if (!st) throw Error("Statement record unavailable for deleting.");
+          await del(st.path).catch(() => {});
+          summary = `Statement deleted with its ${own.length} bank lines`;
         } else throw Error("Unknown operation.");
         await tx
           .insert(log)
@@ -698,7 +798,7 @@ async function handlePOST(req: Request) {
       e instanceof z.ZodError
         ? "Check the file columns, dates, amounts and required fields."
         : e instanceof Error &&
-            /^(Select|Choose|Unsupported|Invalid PDF|This |Import both|Match unavailable|Port must|Financial year|Statement period|Statement record|Line dates)/.test(
+            /^(Select|Choose|Unsupported|Invalid PDF|This |Import |Match unavailable|Port must|Financial year|Statement period|Statement record|Line dates|None of|Match unavailable)/.test(
               e.message,
             )
           ? e.message

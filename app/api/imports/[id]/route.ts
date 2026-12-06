@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { activeGroupId } from '@/lib/groups/business-groups'
 import { pool } from '@/lib/db/index'
 import { withTenant } from '@/lib/db/tenant-context'
 import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
@@ -52,7 +53,7 @@ async function handlePOST(request: Request, { params }: Params) {
 
   const scrub = (rows: StoredRow[]) => JSON.stringify(rows.map((r) => ({ ...r, values: maskRow(r.values) })))
   try {
-    const result = await commitRows(type, batch.rows as StoredRow[], contextFor(user), mode)
+    const result = await commitRows(type, batch.rows as StoredRow[], { ...contextFor(user), businessGroupId: await activeGroupId(request, user.id) }, mode)
     const failed = mode === 'all-or-nothing' && result.imported === 0 && result.failed > 0
     await pool.query(
       `UPDATE data_import_batches SET status = $3, imported_rows = $4, error_rows = $5, valid_rows = total_rows - $5, rows = $6, failure = $7, completed_at = now() WHERE id = $1 AND owner_user_id = $2`,

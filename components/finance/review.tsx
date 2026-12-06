@@ -145,6 +145,14 @@ export function Profile({
           : "Store the reporting profile here. Provider authorization and a verified gateway are required for live synchronization."}{" "}
         No credentials are collected here.
       </p>
+      {tally && (
+        <p>
+          To pull vouchers from Tally automatically, add the connection in{" "}
+          <b>Integrations &amp; data sources → Tally</b>, link it to this
+          company and sync it: its receipts and payments are then used by{" "}
+          <b>Bank Reconciliation</b> without a voucher file.
+        </p>
+      )}
       <div className="fin-grid">
         <label>
           {tally ? "Tally company" : "Profile label"}

@@ -27,7 +27,7 @@ export function IntegrationsCenter() {
   )
 }
 
-const blank = { name: '', host: '', port: 9000, tallyCompany: '', syncFrom: '', enabled: true }
+const blank = { name: '', host: '', port: 9000, tallyCompany: '', companyId: '', syncFrom: '', enabled: true }
 
 function TallyPanel() {
   const [connections, setConnections] = useState<Connection[]>([])
@@ -44,6 +44,11 @@ function TallyPanel() {
     setConnections(result.data.connections); setRuns(result.data.runs); setRights({ canManage: result.data.canManage, canSync: result.data.canSync })
   }, [])
   useEffect(() => { void load() }, [load])
+  // Companies of the chosen group, so a connection can feed one company's books (finance reconciliation).
+  const [portalCompanies, setPortalCompanies] = useState<Array<{ id: string; legalName: string }>>([])
+  useEffect(() => {
+    void api<{ companies: Array<{ id: string; legalName: string }> }>('/api/organization-master?resource=companies').then((r) => { if (r.ok) setPortalCompanies(r.data.companies ?? []) })
+  }, [])
 
   const save = async () => {
     const result = form.id
@@ -87,6 +92,7 @@ function TallyPanel() {
               <Field label="Tally computer (name or IP)"><input className={inputClass} value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} placeholder="192.168.1.20" /></Field>
               <Field label="Port"><input className={inputClass} type="number" value={form.port} onChange={(e) => setForm({ ...form, port: Number(e.target.value) })} /></Field>
               <Field label="Company in Tally" hint="Exactly as in Tally. Empty = the company open in Tally."><input className={inputClass} value={form.tallyCompany} onChange={(e) => setForm({ ...form, tallyCompany: e.target.value })} /></Field>
+              <Field label="Portal company" hint="Vouchers of this connection are used in this company's bank reconciliation."><select aria-label="Portal company" className={inputClass} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}><option value="">Not linked</option>{form.companyId && !portalCompanies.some((p) => p.id === form.companyId) && <option value={form.companyId}>(company of another group)</option>}{portalCompanies.map((p) => <option key={p.id} value={p.id}>{p.legalName}</option>)}</select></Field>
               <Field label="Sync vouchers from" hint="Default: start of the financial year."><input className={inputClass} type="date" value={form.syncFrom} onChange={(e) => setForm({ ...form, syncFrom: e.target.value })} /></Field>
               <Field label="Status"><select className={inputClass} value={form.enabled ? 'on' : 'off'} onChange={(e) => setForm({ ...form, enabled: e.target.value === 'on' })}><option value="on">Enabled</option><option value="off">Disabled</option></select></Field>
             </div>
@@ -97,14 +103,14 @@ function TallyPanel() {
         <Table head={['Connection', 'Tally', 'Last test', 'Synced data', '']} empty={!connections.length}>
           {connections.map((c) => (
             <tr key={c.id}>
-              <Td><b>{c.name}</b><span className="block text-[10px] text-slate-400">{c.host}:{c.port}{c.tallyCompany ? ` · ${c.tallyCompany}` : ''}{c.enabled ? '' : ' · disabled'}</span></Td>
+              <Td><b>{c.name}</b><span className="block text-[10px] text-slate-400">{c.host}:{c.port}{c.tallyCompany ? ` · ${c.tallyCompany}` : ''}{c.companyId ? ` · linked: ${portalCompanies.find((p) => p.id === c.companyId)?.legalName ?? 'company'}` : ''}{c.enabled ? '' : ' · disabled'}</span></Td>
               <Td>{c.product ?? 'Not detected yet'}<span className="block text-[10px] text-slate-400">{c.productVersion ?? ''}{c.requestStyle ? ` · ${c.requestStyle} requests` : ''}</span></Td>
               <Td>{c.lastTestedAt ? <><Badge value={c.lastTestOk ? 'Ready' : 'Failed'} /><span className="block max-w-[320px] text-[10px] text-slate-500">{fmtDate(c.lastTestedAt)} · {c.lastTestMessage}</span></> : '—'}</Td>
               <Td><button className="text-cyan-700 underline" onClick={() => setViewing({ id: c.id, view: 'ledgers' })}>{c.ledgers} ledgers</button> · <button className="text-cyan-700 underline" onClick={() => setViewing({ id: c.id, view: 'vouchers' })}>{c.vouchers} vouchers</button><span className="block text-[10px] text-slate-400">{c.lastSyncedAt ? `last ${fmtDate(c.lastSyncedAt)}` : 'never synced'}</span></Td>
               <Td>
                 <div className="flex flex-wrap gap-1">
                   {rights.canSync && <><Button variant="secondary" disabled={busy === c.id} onClick={() => act(c, 'test')}>Test</Button><Button disabled={busy === c.id || !c.enabled} onClick={() => act(c, 'sync', 'all')}>Sync</Button><Button variant="secondary" disabled={busy === c.id || !c.enabled} onClick={() => act(c, 'sync', 'ledgers')}>Ledgers only</Button></>}
-                  {rights.canManage && <><Button variant="secondary" onClick={() => { setForm({ id: c.id, name: c.name, host: c.host, port: c.port, tallyCompany: c.tallyCompany, syncFrom: c.syncFrom ?? '', enabled: c.enabled }); setEditing(true) }}>Edit</Button><Button variant="danger" onClick={() => remove(c)}>Delete</Button></>}
+                  {rights.canManage && <><Button variant="secondary" onClick={() => { setForm({ id: c.id, name: c.name, host: c.host, port: c.port, tallyCompany: c.tallyCompany, companyId: c.companyId ?? '', syncFrom: c.syncFrom ?? '', enabled: c.enabled }); setEditing(true) }}>Edit</Button><Button variant="danger" onClick={() => remove(c)}>Delete</Button></>}
                 </div>
               </Td>
             </tr>

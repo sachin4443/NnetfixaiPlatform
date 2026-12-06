@@ -351,7 +351,7 @@ const GROUP_COLUMNS: Record<string, string> = {
 
 export type CreatedIds = { groups: string[]; companies: string[]; records: Record<string, string[]> }
 
-export async function commit(client: PoolClient, owner: string, actor: string, prepared: Prepared, files: string[]) {
+export async function commit(client: PoolClient, owner: string, actor: string, prepared: Prepared, files: string[], businessGroupId: string | null = null) {
   const created: CreatedIds = { groups: [], companies: [], records: {} }
   const audit = (organizationId: string, section: string, recordId: string, action: string, summary: string) => client.query(
     `INSERT INTO organization_master_audit_logs (owner_user_id, organization_id, section_key, record_id, action, summary, actor_email) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -396,8 +396,9 @@ export async function commit(client: PoolClient, owner: string, actor: string, p
       await audit(c.existingId, 'profile', c.existingId, 'updated', `Data migration updated organisation ${String(c.data.legalName ?? '')}.`.trim())
       companyIds.set(c.ref, c.existingId)
     } else {
-      const cols = [...entries.map(([, col]) => col), ...(group ? ['group_company_id', 'group_code'] : [])]
-      const vals = [...entries.map(([k]) => c.data[k]), ...(group ? [group.id, group.code] : [])]
+      // New companies join the business group chosen for the import (existing ones keep theirs).
+      const cols = [...entries.map(([, col]) => col), ...(group ? ['group_company_id', 'group_code'] : []), ...(businessGroupId ? ['business_group_id'] : [])]
+      const vals = [...entries.map(([k]) => c.data[k]), ...(group ? [group.id, group.code] : []), ...(businessGroupId ? [businessGroupId] : [])]
       const { rows: [row] } = await client.query<{ id: string }>(
         `INSERT INTO organization_master_companies (owner_user_id, ${cols.join(', ')}) VALUES ($1, ${vals.map((_, i) => `$${i + 2}`).join(', ')}) RETURNING id`, [owner, ...vals])
       await audit(row.id, 'profile', row.id, 'created', `Data migration created organisation ${String(c.data.legalName)}.`)

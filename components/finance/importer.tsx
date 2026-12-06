@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { UploadCloud, FileText } from "lucide-react";
 import { mask } from "@/lib/finance-engine";
+import { parseDateAtStart } from "@/lib/finance/statement-parser";
 export type Submit = (
   action: string,
   data: unknown,
@@ -12,61 +13,65 @@ const formats = {
   vouchers: "date, vno, party, ledger, ref, amount",
   invoices: "date, gstin, no, taxable, igst, cgst, sgst, available",
 };
+// Excel serial day numbers count from 1899-12-30 (no time zone involved).
+function serialDate(n: number) {
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+  return d.toISOString().slice(0, 10);
+}
 function normalizeDate(v: unknown) {
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === "number" && v > 20000 && v < 80000) return serialDate(v);
   const s = String(v ?? "").trim();
-  return s.replace(/^(\d{2})[/-](\d{2})[/-](\d{4})$/, "$3-$2-$1");
+  if (/^\d{5}(\.\d+)?$/.test(s)) return serialDate(Number(s));
+  return parseDateAtStart(s)?.iso ?? s;
+}
+const key = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+// Column names used by bank and Tally exports, per field.
+const ALIASES: Record<string, string[]> = {
+  date: ["date", "txndate", "transactiondate", "trandate", "postdate", "postingdate", "valuedate", "voucherdate", "invoicedate", "bookdate"],
+  narration: ["narration", "description", "particulars", "details", "remarks", "transactiondetails", "transactionremarks"],
+  amount: ["amount", "amountinr", "netamount", "transactionamount"],
+  debit: ["debit", "debitamount", "withdrawal", "withdrawalamt", "withdrawalamount", "withdrawals", "dr", "debitamt", "paidout"],
+  credit: ["credit", "creditamount", "deposit", "depositamt", "depositamount", "deposits", "cr", "creditamt", "paidin"],
+  vno: ["vno", "vouchernumber", "voucherno", "vchno", "voucher"],
+  party: ["party", "partyname", "partyledger", "partyaccount"],
+  ledger: ["ledger", "ledgername", "account", "vouchertype"],
+  ref: ["ref", "reference", "refno", "chqrefno", "chequeno", "chqno", "referenceno"],
+  no: ["no", "invoiceno", "invoicenumber", "invno"],
+  gstin: ["gstin", "gstinofsupplier", "suppliergstin"],
+  taxable: ["taxable", "taxablevalue", "taxableamount"],
+  igst: ["igst", "integratedtax"],
+  cgst: ["cgst", "centraltax"],
+  sgst: ["sgst", "statetax", "stateuttax"],
+  available: ["available", "itcavailable", "itcavailability"],
+};
+/** Finds the header row (bank exports often have a title block above it) and returns keyed rows. */
+function tableRows(grid: unknown[][]): Record<string, unknown>[] {
+  const known = new Set(Object.values(ALIASES).flat());
+  let headerAt = -1;
+  for (let i = 0; i < Math.min(grid.length, 40); i++) {
+    const cells = (grid[i] || []).map((c) => key(String(c ?? "")));
+    const dateCol = cells.some((c) => ALIASES.date.includes(c));
+    const hits = cells.filter((c) => known.has(c)).length;
+    if (dateCol && hits >= 2) { headerAt = i; break; }
+  }
+  if (headerAt < 0) throw Error("No header row with a Date column was found in the first 40 rows.");
+  const head = (grid[headerAt] || []).map((c) => key(String(c ?? "")));
+  return grid.slice(headerAt + 1)
+    .filter((r) => (r || []).some((c) => String(c ?? "").trim() !== ""))
+    .map((r) => {
+      const out: Record<string, unknown> = {};
+      head.forEach((h, i) => {
+        if (!h) return;
+        const field = Object.keys(ALIASES).find((f) => ALIASES[f].includes(h)) ?? h;
+        if (out[field] === undefined || out[field] === "") out[field] = (r || [])[i];
+      });
+      return out;
+    });
 }
 const fyPeriod = (y: string) => {
   const s = Number(y.slice(0, 4));
   return { start: `${s}-04-01`, end: `${s + 1}-03-31` };
 };
-// Best-effort line parser for PDF statement text: a leading date, a trailing
-// amount and the narration in between. Preview only — the authoritative
-// extraction remains the OCR pipeline, and the server never posts PDF lines
-// from this parse.
-function parseStatementText(raw: string) {
-  const out: Record<string, string>[] = [];
-  for (const line of raw.split(/\r?\n/)) {
-    if (out.length >= 1000) break;
-    const t = line.trim();
-    if (!t) continue;
-    let date = "";
-    let rest = t;
-    const dmy = t.match(/^(\d{2})[/-](\d{2})[/-](\d{4})/);
-    const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (dmy) {
-      date = `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
-      rest = t.slice(dmy[0].length);
-    } else if (iso) {
-      date = `${iso[1]}-${iso[2]}-${iso[3]}`;
-      rest = t.slice(iso[0].length);
-    }
-    if (!date) continue;
-    const amounts = [
-      ...rest.matchAll(
-        /(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(Dr|Cr)?\b/gi,
-      ),
-    ];
-    if (!amounts.length) continue;
-    const last = amounts[amounts.length - 1];
-    const value = Number(last[1].replace(/,/g, ""));
-    if (!Number.isFinite(value) || !value) continue;
-    const narration = rest
-      .slice(0, last.index)
-      .replace(/\s{2,}/g, " ")
-      .trim();
-    if (!narration) continue;
-    out.push({
-      date,
-      narration: mask(narration),
-      amount: (
-        (last[2] || "").toLowerCase() === "dr" ? -value : value
-      ).toFixed(2),
-    });
-  }
-  return out;
-}
 export function Importer({
   kind,
   accounts,
@@ -85,6 +90,7 @@ export function Importer({
   const [file, setFile] = useState<File>(),
     [rows, setRows] = useState<Record<string, string | boolean>[]>([]),
     [pdfRows, setPdfRows] = useState<Record<string, string>[]>([]),
+    [pdfInfo, setPdfInfo] = useState<{ warnings: string[]; scanned: boolean; message?: string; opening: string | null; closing: string | null; checked: number } | null>(null),
     [error, setError] = useState(""),
     [account, setAccount] = useState(accounts[0]?.id || ""),
     [source, setSource] = useState("GSTR-2B"),
@@ -107,6 +113,7 @@ export function Importer({
     setFile(undefined);
     setRows([]);
     setPdfRows([]);
+    setPdfInfo(null);
     setText("");
     setTab("bank");
     setError("");
@@ -122,13 +129,35 @@ export function Importer({
           method: "POST",
           body: fd,
         });
+        const j = await response.json().catch(() => ({}));
         if (!response.ok)
           throw Error(
-            "Unable to preview the PDF. Check that it is unlocked and under 3 MB.",
+            j.error ||
+              "Unable to preview the PDF. Check that it is unlocked and under 3 MB.",
           );
-        const extracted = String((await response.json()).text || "");
-        setText(extracted);
-        setPdfRows(parseStatementText(extracted));
+        const found: { date: string; narration: string; amount: string; balance: string | null }[] = j.rows || [];
+        setText(String(j.text || ""));
+        setPdfRows(
+          found.map((r) => ({
+            date: r.date,
+            narration: r.narration,
+            amount: r.amount,
+            balance: r.balance ?? "",
+          })),
+        );
+        setPdfInfo({
+          warnings: j.warnings || [],
+          scanned: Boolean(j.scanned),
+          message: j.message,
+          opening: j.openingBalance ?? null,
+          closing: j.closingBalance ?? null,
+          checked: Number(j.balanceChecked || 0),
+        });
+        // The statement period follows the PDF's first and last line.
+        if (found.length) {
+          const dates = found.map((r) => r.date).sort();
+          setPeriod({ start: dates[0], end: dates[dates.length - 1] });
+        }
         setFile(f);
         return;
       }
@@ -157,33 +186,46 @@ export function Importer({
         const { parse } = await import("csv-parse/browser/esm/sync");
         const csvText = await f.text();
         setText(csvText);
-        raw = parse(csvText, {
-          columns: true,
-          bom: true,
-          skip_empty_lines: true,
-          trim: true,
-        });
+        raw = tableRows(
+          parse(csvText, {
+            bom: true,
+            skip_empty_lines: true,
+            trim: true,
+            relax_column_count: true,
+          }),
+        );
       } else if (ext === "xls" || ext === "xlsx") {
         const x = await import("xlsx");
         const wb = x.read(await f.arrayBuffer(), {
-          cellDates: true,
-          sheetRows: 1002,
+          cellDates: false,
+          sheetRows: 5100,
         });
-        raw = x.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-        setText(x.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]));
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        raw = tableRows(x.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" }));
+        setText(x.utils.sheet_to_csv(sheet));
       } else throw Error("Unsupported file format.");
-      if (!raw.length || raw.length > 1000)
-        throw Error("Import between 1 and 1,000 rows per file.");
+      // Statement exports end with totals or notes rows: rows without a date are left out.
+      let leftOut = 0;
+      if (kind === "statement")
+        raw = raw.filter((r) => {
+          const ok = /^\d{4}-\d{2}-\d{2}$/.test(normalizeDate(r.date));
+          if (!ok) leftOut += 1;
+          return ok;
+        });
+      if (!raw.length || raw.length > 5000)
+        throw Error("Import between 1 and 5,000 rows per file.");
+      if (leftOut) setError(`${leftOut} row${leftOut === 1 ? "" : "s"} without a date (titles, totals, notes) left out.`);
       const normalized = raw.map(
         (r, index): Record<string, string | boolean> => {
-          const vals = Object.fromEntries(
-            Object.entries(r).map(([k, v]) => [k.trim().toLowerCase(), v]),
-          );
+          const vals = r;
           const val = (k: string) => String(vals[k] ?? "").trim();
-          const cash = (k: string) => val(k).replace(/[₹,\s]/g, "");
+          const cash = (k: string) => {
+            const t = val(k).replace(/[₹,\s]/g, "").replace(/(cr|dr)$/i, "");
+            return /^\(.*\)$/.test(t) ? "-" + t.slice(1, -1) : t;
+          };
           const date = normalizeDate(vals.date);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
-            throw Error(`Row ${index + 2}: use YYYY-MM-DD or DD/MM/YYYY.`);
+            throw Error(`Row ${index + 2}: the date "${val("date")}" is not a date (use DD/MM/YYYY, YYYY-MM-DD or 02-Apr-2026).`);
           if (kind === "invoices")
             return {
               date,
@@ -200,10 +242,10 @@ export function Importer({
           const amount =
             cash("amount") ||
             (cash("credit") || cash("debit")
-              ? (Number(cash("credit")) - Number(cash("debit"))).toFixed(2)
+              ? (Number(cash("credit") || 0) - Number(cash("debit") || 0)).toFixed(2)
               : "");
           if (!/^-?\d+(\.\d{1,2})?$/.test(amount))
-            throw Error(`Row ${index + 2}: invalid signed amount.`);
+            throw Error(`Row ${index + 2}: the amount is missing or not a number.`);
           return kind === "statement"
             ? {
                 date,
@@ -230,7 +272,7 @@ export function Importer({
   }
   const outside =
       kind === "statement" && period.start && period.end
-        ? rows.filter(
+        ? [...rows, ...pdfRows].filter(
             (r) => String(r.date) < period.start || String(r.date) > period.end,
           ).length
         : 0,
@@ -374,7 +416,9 @@ export function Importer({
             <FileText size={16} />{" "}
             {rows.length
               ? `${rows.length} rows · preview`
-              : "PDF · private intake only"}
+              : pdfRows.length
+                ? `PDF · ${pdfRows.length} bank lines read`
+                : "PDF · no bank lines read"}
           </h4>
           {kind === "statement" && (
             <div className="fin-group" aria-label="Statement preview format">
@@ -400,20 +444,26 @@ export function Importer({
             ) : pdfRows.length ? (
               <>
                 <p>
-                  Best-effort bank lines parsed from the PDF text · the OCR
-                  pipeline produces the final extraction.
+                  Bank lines read from the PDF (first 8 shown). They are saved
+                  with the statement when you confirm.
+                  {pdfInfo?.opening ? ` Opening balance ${pdfInfo.opening}.` : ""}
+                  {pdfInfo?.closing ? ` Closing balance ${pdfInfo.closing}.` : ""}
+                  {pdfInfo ? ` Running balance agrees on ${pdfInfo.checked} of ${pdfRows.length} lines.` : ""}
                 </p>
                 {previewTable(pdfRows)}
+                {pdfInfo?.warnings.map((w) => (
+                  <p key={w} role="alert">{w}</p>
+                ))}
               </>
             ) : (
-              <p>
-                Original stored privately. No bank lines are posted
-                automatically. Use OCR Processing for structured extraction.
+              <p role="alert">
+                {pdfInfo?.message ||
+                  "No bank lines were found in this PDF. It is stored privately when you confirm; upload the statement as Excel or CSV to import its lines."}
               </p>
             )
           ) : (
             <details open>
-              <summary>Extracted text · first three pages</summary>
+              <summary>Text read from the PDF</summary>
               <pre>{text || "No readable text found."}</pre>
             </details>
           )}
@@ -488,6 +538,7 @@ export function Importer({
                 setFile(undefined);
                 setRows([]);
                 setPdfRows([]);
+                setPdfInfo(null);
                 setText("");
                 setTab("bank");
               }

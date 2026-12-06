@@ -1,4 +1,5 @@
 import { del } from '@/lib/storage'
+import { activeGroupId } from '@/lib/groups/business-groups'
 import { NextResponse } from 'next/server'
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -285,8 +286,10 @@ async function handleGET(request: Request) {
   if (resource === 'companies') {
     await ensureGroupCompanyLink()
     const conditions = [eq(organizationMasterCompanies.ownerUserId, user.id)]
+    const groupId = params.get('group') === 'all' ? null : await activeGroupId(request, user.id)
+    if (groupId) conditions.push(eq(organizationMasterCompanies.businessGroupId, groupId))
     if (query) conditions.push(or(ilike(organizationMasterCompanies.legalName, `%${query}%`), ilike(organizationMasterCompanies.tradeName, `%${query}%`), ilike(organizationMasterCompanies.companyCode, `%${query}%`))!)
-    const companies = await db.select().from(organizationMasterCompanies).where(and(...conditions)).orderBy(organizationMasterCompanies.legalName).limit(200)
+    const companies = await db.select().from(organizationMasterCompanies).where(and(...conditions)).orderBy(organizationMasterCompanies.legalName).limit(5000)
     return NextResponse.json({ companies })
   }
 
@@ -342,7 +345,7 @@ async function handlePOST(request: Request) {
     if (!group) return jsonError('Choose a group company from your group master.', 400)
     try {
       const company = await db.transaction(async (tx) => {
-        const [created] = await tx.insert(organizationMasterCompanies).values({ ...values, groupCode: group.groupCode ?? group.companyId, ownerUserId: user.id }).returning()
+        const [created] = await tx.insert(organizationMasterCompanies).values({ ...values, groupCode: group.groupCode ?? group.companyId, businessGroupId: await activeGroupId(request, user.id), ownerUserId: user.id }).returning()
         await writeAudit({ ownerUserId: user.id, organizationId: created.id, sectionKey: 'profile', recordId: created.id, action: 'created', summary: `Created organisation ${created.legalName} under group company ${group.companyName} (${group.groupCode ?? group.companyId}).`, actorEmail: user.email, afterData: created }, tx)
         return created
       })

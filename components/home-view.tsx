@@ -37,6 +37,7 @@ const MODULE_DESCRIPTIONS: Record<string, string> = {
   'Citation verification': 'Check every citation against its source.',
   'Organisation master': 'Companies, directors, licences and compliance.',
   'Organisation report': 'Governed reports generated from the master.',
+  'Company groups': 'Groups of companies, Excel upload and moves.',
   'Vendor directory': 'Vendors, contracts and outstanding balances.',
   'V-INTEL MAIL': 'Email intelligence home: inbox health and AI activity.',
   'Unified inbox': 'All connected mailboxes in one prioritised inbox.',

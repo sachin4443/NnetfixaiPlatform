@@ -54,6 +54,7 @@ export const MENU_TEXT: Record<string, Entry> = {
   // entities & people
   'Organisation master': { hi: 'संगठन मास्टर', ta: 'நிறுவன முதன்மைப் பதிவு' },
   'Organisation report': { hi: 'संगठन रिपोर्ट', ta: 'நிறுவன அறிக்கை' },
+  'Company groups': { hi: 'कंपनी ग्रुप', ta: 'நிறுவனக் குழுக்கள்' },
   'Vendor directory': { hi: 'विक्रेता सूची', ta: 'விற்பனையாளர் பட்டியல்' },
   Employees: { hi: 'कर्मचारी', ta: 'ஊழியர்கள்' },
   // property

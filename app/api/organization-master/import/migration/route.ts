@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { activeGroupId } from '@/lib/groups/business-groups'
 import { pool } from '@/lib/db/index'
 import { withTenant } from '@/lib/db/tenant-context'
 import { commit, prepare, type WorkbookInput } from '@/lib/migration/engine'
@@ -53,6 +54,11 @@ async function handlePOST(request: Request) {
   const files = await readFiles(form)
   if (typeof files === 'string') return json({ error: files }, 400)
   const apply = form.get('commit') === '1'
+  // Business group for the new companies: the one chosen in the import, else the one at the top.
+  const askedGroup = String(form.get('groupId') ?? '')
+  const businessGroup = askedGroup === 'none' ? null
+    : askedGroup ? ((await pool.query('SELECT id FROM business_groups WHERE id::text = $1 AND owner_user_id = $2', [askedGroup, user.id])).rows[0]?.id ?? null)
+    : await activeGroupId(request, user.id)
 
   const client = await pool.connect()
   try {
@@ -63,7 +69,7 @@ async function handlePOST(request: Request) {
     if (!apply) { await client.query('ROLLBACK'); return json({ plan: prepared.plan }) }
     const nothing = prepared.groups.length + prepared.companies.length + prepared.records.length === 0
     if (nothing) { await client.query('ROLLBACK'); return json({ error: 'Nothing to import: every row has an error or no sheet was recognised.', plan: prepared.plan }, 400) }
-    const result = await commit(client, user.id, user.email, prepared, files.map((f) => f.name))
+    const result = await commit(client, user.id, user.email, prepared, files.map((f) => f.name), businessGroup)
     await client.query('COMMIT')
     return json({ plan: prepared.plan, runId: result.runId })
   } catch (error) {

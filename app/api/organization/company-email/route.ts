@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withTenant } from '@/lib/db/tenant-context'
 import { apiAuthError } from '@/lib/require-api-user'
+import { activeGroupId } from '@/lib/groups/business-groups'
 import { listCompanySenders, sendingMailboxes } from '@/lib/saas/company-mailer'
 import { getSmtpSettings } from '@/lib/saas/mailer'
 import { denied, requireOrgUser } from '@/lib/saas/org-api'
@@ -17,7 +18,7 @@ async function handleGET(request: Request) {
   if (!user.manage) return denied()
   try {
     const [companies, mailboxes, organization, platform] = await Promise.all([
-      listCompanySenders(user.id),
+      listCompanySenders(user.id, await activeGroupId(request, user.id)),
       sendingMailboxes(user.id),
       getSmtpSettings({ scope: 'organization', organizationId: user.organization.id }),
       getSmtpSettings({ scope: 'platform' }),

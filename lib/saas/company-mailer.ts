@@ -130,7 +130,7 @@ export type CompanySenderRow = {
 }
 
 /** Every company with its own sender (if any), for the overview list. */
-export async function listCompanySenders(owner: string): Promise<CompanySenderRow[]> {
+export async function listCompanySenders(owner: string, groupId: string | null = null): Promise<CompanySenderRow[]> {
   await ready()
   const { rows } = await pool.query<CompanySenderRow>(
     `SELECT c.id, c.legal_name AS "legalName", c.company_code AS "companyCode", c.status,
@@ -139,8 +139,8 @@ export async function listCompanySenders(owner: string): Promise<CompanySenderRo
      FROM organization_master_companies c
      LEFT JOIN company_email_settings s ON s.company_id = c.id AND s.owner_user_id = c.owner_user_id
      LEFT JOIN email_accounts a ON a.id = s.mailbox_id
-     WHERE c.owner_user_id = $1
-     ORDER BY lower(c.legal_name) LIMIT 5000`, [owner])
+     WHERE c.owner_user_id = $1 AND ($2::uuid IS NULL OR c.business_group_id = $2)
+     ORDER BY lower(c.legal_name) LIMIT 5000`, [owner, groupId])
   return rows
 }
 

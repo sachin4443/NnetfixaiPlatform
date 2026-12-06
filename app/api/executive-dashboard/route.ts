@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
 import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 import { withTenant } from '@/lib/db/tenant-context'
+import { activeGroupId } from '@/lib/groups/business-groups'
 
 async function handleGET(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
 
   try {
+    const groupId = await activeGroupId(request, user.id)
     const companies = await db
       .select({
         id: organizationMasterCompanies.id,
@@ -25,9 +27,9 @@ async function handleGET(request: Request) {
         updatedAt: organizationMasterCompanies.updatedAt,
       })
       .from(organizationMasterCompanies)
-      .where(eq(organizationMasterCompanies.ownerUserId, user.id))
+      .where(groupId ? and(eq(organizationMasterCompanies.ownerUserId, user.id), eq(organizationMasterCompanies.businessGroupId, groupId)) : eq(organizationMasterCompanies.ownerUserId, user.id))
       .orderBy(organizationMasterCompanies.legalName)
-      .limit(200)
+      .limit(5000)
 
     const [sectionCounts, recentActivity] = await Promise.all([
       Promise.all(Object.entries(organizationMasterSectionTables).map(async ([section, table]) => {

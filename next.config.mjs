@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist', 'tesseract.js', '@tesseract.js-data/eng', '@napi-rs/canvas'],
   typescript: {
     ignoreBuildErrors: true,
   },

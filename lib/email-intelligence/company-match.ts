@@ -43,7 +43,8 @@ export async function loadCompanyMaster(ownerUserId: string): Promise<CompanyRec
     groupCode: organizationMasterCompanies.groupCode,
   }).from(organizationMasterCompanies)
     .where(and(eq(organizationMasterCompanies.ownerUserId, ownerUserId)))
-    .limit(500)
+    .orderBy(organizationMasterCompanies.legalName)
+    .limit(5000)
   return rows
 }
 

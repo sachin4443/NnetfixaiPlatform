@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { activeGroupId } from '@/lib/groups/business-groups'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db/index'
@@ -132,7 +133,7 @@ async function importGroups(user: ImportUser, rows: Record<string, unknown>[]): 
   return { total: rows.length, inserted, updated: 0, skipped: errors.length, errors: errors.slice(0, 100) }
 }
 
-async function importCompanies(user: ImportUser, rows: Record<string, unknown>[]): Promise<Summary> {
+async function importCompanies(user: ImportUser, rows: Record<string, unknown>[], businessGroupId: string | null): Promise<Summary> {
   await ensureGroupCompanyLink()
   const [groups, companies] = await Promise.all([
     db.select({ id: groupCompanyMaster.id, companyId: groupCompanyMaster.companyId, groupCode: groupCompanyMaster.groupCode, companyName: groupCompanyMaster.companyName }).from(groupCompanyMaster).where(eq(groupCompanyMaster.ownerUserId, user.id)),
@@ -189,6 +190,7 @@ async function importCompanies(user: ImportUser, rows: Record<string, unknown>[]
         ...data,
         groupCompanyId: group.id,
         groupCode: group.groupCode ?? group.companyId,
+        businessGroupId,
         ownerUserId: user.id,
       }).returning()
       await db.insert(organizationMasterAuditLogs).values({
@@ -225,7 +227,7 @@ async function handlePOST(request: Request) {
   if (!parsed.success) return jsonError('The import request is invalid.', 400, parsed.error.flatten())
   const summary = parsed.data.resource === 'groups'
     ? await importGroups({ id: user.id, email: user.email }, parsed.data.rows)
-    : await importCompanies({ id: user.id, email: user.email }, parsed.data.rows)
+    : await importCompanies({ id: user.id, email: user.email }, parsed.data.rows, await activeGroupId(request, user.id))
   return NextResponse.json({ summary })
 }
 

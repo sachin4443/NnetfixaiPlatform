@@ -11,7 +11,7 @@ import { gstinProblem } from '@/lib/validators/gstin'
 
 export type ColumnType = 'text' | 'date' | 'number'
 export type ColumnDef = { key: string; label: string; required?: boolean; aliases?: string[]; example?: string; help?: string; type?: ColumnType; sensitive?: boolean }
-export type ImportContext = { owner: string; actor: string; sensitive: Access; maxCompanies: number | null }
+export type ImportContext = { owner: string; actor: string; sensitive: Access; maxCompanies: number | null; /** Group chosen at the top: new companies join it. */ businessGroupId?: string | null }
 export type RawRow = Record<string, string>
 /** One checked row: errors (empty = valid) and the value the insert uses. */
 export type Checked = { errors: string[]; value?: unknown }
@@ -285,6 +285,7 @@ const companies: ImportType = {
       `INSERT INTO organization_master_audit_logs (owner_user_id, organization_id, section_key, record_id, action, summary, actor_email, after_data)
        VALUES ($1, $2::uuid, 'profile', $2::text, 'created', $3, $4, $5)`,
       [ctx.owner, created.id, `Excel import created organisation ${created.legal_name}.`, ctx.actor, JSON.stringify(v)])
+    if (ctx.businessGroupId) await db.query('UPDATE organization_master_companies SET business_group_id = $2 WHERE id = $1', [created.id, ctx.businessGroupId])
   },
 }
 

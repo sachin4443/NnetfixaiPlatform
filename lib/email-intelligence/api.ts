@@ -138,6 +138,8 @@ export function parseBoolean(value: string | null, fallback = false): boolean {
 }
 
 export function parseInteger(value: string | null, fallback: number, max: number): number {
+  // No value means the default (Number(null) is 0, which used to cut every list to 1 row).
+  if (value === null || value.trim() === '') return fallback
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(Math.max(Math.trunc(parsed), 1), max)

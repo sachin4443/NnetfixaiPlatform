@@ -37,6 +37,7 @@ export const menuCatalog: AccessCatalogEntry[] = [
   { group: 'AI reasoning', name: 'Citation verification', type: 'Menu' },
   { group: 'Entity management', name: 'Organisation master', type: 'Menu' },
   { group: 'Entity management', name: 'Organisation report', type: 'Menu' },
+  { group: 'Entity management', name: 'Company groups', type: 'Menu' },
   { group: 'Entity management', name: 'Vendor directory', type: 'Menu' },
   { group: 'People', name: 'Employees', type: 'Menu' },
   { group: 'Property intelligence', name: 'Property intelligence', type: 'Menu' },

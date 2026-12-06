@@ -212,6 +212,17 @@ export const HI: HelpTranslation = {
         'प्लान बदलने के लिए प्लेटफ़ॉर्म (रूट एडमिनिस्ट्रेटर) से संपर्क करें।',
       ],
     },
+    'org-company-email': {
+      title: 'हर कंपनी के मेल उसके अपने ईमेल पते से भेजें',
+      summary: 'इंटीग्रेशन और डेटा स्रोत → "Email (SMTP)" → "Company email" → कंपनी पर "Set up" → "Connected mailbox" या "Own SMTP server" → "Save" → "Send test"।',
+      steps: [
+        '"इंटीग्रेशन और डेटा स्रोत" और उसमें "Email (SMTP)" टैब खोलें। नीचे "Company email" तक जाएँ।',
+        'कंपनी खोजें और "Set up" (या "Change") दबाएँ।',
+        '"Connected mailbox" (Email Intelligence → Mailboxes में जुड़ा मेलबॉक्स, जैसे Gmail या Microsoft 365) या "Own SMTP server" (होस्ट, पोर्ट, यूज़र, पासवर्ड, From email) चुनें।',
+        '"Save" और फिर "Send test" दबाएँ। अब कंपनी के मेल उसके अपने पते से जाते हैं; "Emails of this company" में उनकी सूची दिखती है।',
+        'कंपनी को फिर से संगठन (या प्लेटफ़ॉर्म) सर्वर पर लाने के लिए "Default server" चुनें।',
+      ],
+    },
     'org-smtp': {
       title: 'अपने संगठन का ईमेल (SMTP) सर्वर सेट करें',
       summary: 'इंटीग्रेशन और डेटा स्रोत → "Email (SMTP)" → "Save settings" → "Send test"।',
@@ -278,6 +289,28 @@ export const HI: HelpTranslation = {
       steps: [
         'एडमिनिस्ट्रेटर: उपयोगकर्ता अधिकार → उपयोगकर्ता खोलें → "Employee salary & bank" → View और / या Edit को Allow → "Save rights"।',
         'पूरा आधार / खाता नंबर केवल Edit के साथ दिखता है, और हर बार कर्मचारी के इतिहास में दर्ज होता है।',
+      ],
+    },
+    'org-data-migration': {
+      title: 'कई Excel फ़ाइलों से कंपनी डेटा माइग्रेट करें',
+      summary: 'इम्पोर्ट सेंटर → "Company data migration (several files)" → सारी फ़ाइलें जोड़ें → "Check files" → "Import now"। "Migration history" से "Undo"।',
+      steps: [
+        '"इम्पोर्ट सेंटर" खोलें और "Company data migration (several files)" टैब चुनें।',
+        'सारी फ़ाइलें एक साथ जोड़ें (कंपनी प्रोफ़ाइल, डायरेक्टर, पते, संगठन मास्टर का कोई और टैब या ग्रुप कंपनियाँ)। हर शीट उसके कॉलम शीर्षकों से पहचानी जाती है।',
+        '"Check files" दबाएँ। अभी कुछ सेव नहीं होता: नई और अपडेट होने वाली कंपनियाँ व रिकॉर्ड, छोड़ी जाने वाली पंक्तियाँ (कारण सहित) और अपने-आप सुधरी चीज़ें दिखती हैं। "Download check report" सूची सेव करता है।',
+        'ज़रूरत हो तो छोड़ी गई पंक्तियाँ फ़ाइल में ठीक करें, फिर जाँचें और "Import now" दबाएँ।',
+        'इम्पोर्ट वापस लेने के लिए "Migration history" में "Undo" दबाएँ। उस इम्पोर्ट ने जो बनाया था वह हट जाता है।',
+      ],
+    },
+    'root-data-reset': {
+      title: 'किसी संगठन का डेटा रीसेट (साफ़) करें',
+      summary: 'संगठन → Manage → "Data reset" → "Companies & company data" और/या "Employees" चुनें → कारण → संगठन कोड टाइप करें → "Clear selected data"।',
+      steps: [
+        '"संगठन" खोलें, संगठन पर Manage दबाएँ, फिर "Data reset" टैब।',
+        'चुनें क्या साफ़ करना है: "Companies & company data" और/या "Employees"। अभी की गिनती दिखती है।',
+        'कारण लिखें (ऑडिट लॉग में रहता है) और पुष्टि के लिए संगठन कोड टाइप करें।',
+        '"Clear selected data" दबाएँ। संगठन, उसके लॉगिन, अधिकार, सेटिंग्स और प्लान बने रहते हैं। यह वापस नहीं होता।',
+        'सिर्फ़ एक इम्पोर्ट हटाने के लिए: संगठन खोलें (सपोर्ट) → इम्पोर्ट सेंटर → Company data migration → "Undo"।',
       ],
     },
     'org-import': {

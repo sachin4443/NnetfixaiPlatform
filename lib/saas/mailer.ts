@@ -2,13 +2,17 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
 import { masterPool } from '@/lib/db/master'
+import { ensureMasterSchema } from '@/lib/saas/master-schema'
 
 /**
- * Outgoing email (SMTP). Two levels of settings, both in the master database:
- *  - platform: set by the Root Administrator, used by every organisation that
- *    has none of its own, and for platform mails (renewals, provisioning);
- *  - organization: an organisation's own server, set by its administrator
- *    (or by the Root Administrator for it).
+ * Outgoing email (SMTP). Three levels of settings:
+ *  - platform (master database): set by the Root Administrator, used by every
+ *    organisation that has none of its own, and for platform mails;
+ *  - organization (master database): an organisation's own server, set by its
+ *    administrator (or by the Root Administrator for it);
+ *  - company (organisation database, lib/saas/company-mailer.ts): one company of
+ *    the organisation sending from its own address. A mail sent with a companyId
+ *    uses that company's sender, else the organisation's, else the platform's.
  * The password is encrypted with AES-256-GCM (key derived from
  * BETTER_AUTH_SECRET) and is never returned by any API or written to a log.
  */
@@ -119,7 +123,33 @@ export async function deleteSmtpSettings(target: SmtpScope) {
   else await masterPool.query('DELETE FROM smtp_settings WHERE organization_id = $1', [target.organizationId])
 }
 
-function transportFor(row: Row) {
+export type OutgoingMail = { from: { name: string; address: string }; replyTo?: string; to: string; subject: string; text: string }
+
+/** Where a mail goes out from: a saved SMTP row or a company sender. */
+export type OutgoingSender = {
+  scope: 'platform' | 'organization' | 'company'
+  fromName: string
+  fromEmail: string
+  replyTo: string | null
+  send(mail: OutgoingMail): Promise<{ messageId: string }>
+}
+
+/** SMTP transport for saved settings (organisation, platform or a company's own server). */
+export function smtpTransport(settings: { host: string; port: number; security: 'none' | 'starttls' | 'ssl'; username: string | null; password_enc: string | null }) {
+  return transportFor(settings)
+}
+
+function senderFromRow(row: Row): OutgoingSender {
+  return {
+    scope: row.scope, fromName: row.from_name, fromEmail: row.from_email, replyTo: row.reply_to,
+    send: async (mail) => {
+      const info = await transportFor(row).sendMail(mail)
+      return { messageId: info.messageId }
+    },
+  }
+}
+
+function transportFor(row: { host: string; port: number; security: 'none' | 'starttls' | 'ssl'; username: string | null; password_enc: string | null }) {
   return nodemailer.createTransport({
     host: row.host,
     port: row.port,
@@ -143,7 +173,7 @@ async function effectiveRow(organizationId: string | null): Promise<Row | null> 
   return platform?.enabled ? platform : null
 }
 
-export type SendResult = { ok: true; messageId: string; via: 'platform' | 'organization' } | { ok: false; error: string }
+export type SendResult = { ok: true; messageId: string; via: 'platform' | 'organization' | 'company' } | { ok: false; error: string }
 
 function render(text: string, vars: Record<string, string>) {
   return text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => vars[name] ?? '')
@@ -159,14 +189,26 @@ export async function templateFor(code: string, organizationId: string | null) {
 /** Sends one email, retrying once on a temporary failure. Every attempt outcome lands in email_log. */
 export async function sendEmail(input: {
   organizationId: string | null
+  /** A company of the organisation: its own sender is used when it has one. */
+  companyId?: string | null
   to: string
   subject?: string
   text?: string
   template?: string
   vars?: Record<string, string>
-  useRow?: Row
+  /** Send with exactly this sender (used by the tests of saved settings). */
+  sender?: OutgoingSender
 }): Promise<SendResult> {
-  const row = input.useRow ?? await effectiveRow(input.organizationId)
+  let row: OutgoingSender | null = input.sender ?? null
+  if (!row && input.companyId) {
+    const { companySender } = await import('./company-mailer')
+    row = await companySender(input.companyId)
+  }
+  if (!row) {
+    const saved = await effectiveRow(input.organizationId)
+    row = saved ? senderFromRow(saved) : null
+  }
+  await ensureMasterSchema()
   let subject = input.subject ?? ''
   let text = input.text ?? ''
   if (input.template) {
@@ -178,9 +220,9 @@ export async function sendEmail(input: {
   }
   const log = async (status: 'sent' | 'failed', attempts: number, error?: string, messageId?: string) => {
     await masterPool.query(
-      `INSERT INTO email_log (organization_id, settings_scope, to_address, subject, template, status, error, attempts, message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [input.organizationId, row?.scope ?? null, input.to, subject.slice(0, 500), input.template ?? null, status, error?.slice(0, 1000) ?? null, attempts, messageId ?? null])
+      `INSERT INTO email_log (organization_id, settings_scope, to_address, subject, template, status, error, attempts, message_id, company_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [input.organizationId, row?.scope ?? null, input.to, subject.slice(0, 500), input.template ?? null, status, error?.slice(0, 1000) ?? null, attempts, messageId ?? null, input.companyId ?? null])
   }
   if (!row) {
     const error = 'No email server is configured. Add SMTP settings (organisation or platform).'
@@ -190,9 +232,9 @@ export async function sendEmail(input: {
   let lastError = ''
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const info = await transportFor(row).sendMail({
-        from: { name: row.from_name, address: row.from_email },
-        replyTo: row.reply_to ?? undefined,
+      const info = await row.send({
+        from: { name: row.fromName, address: row.fromEmail },
+        replyTo: row.replyTo ?? undefined,
         to: input.to,
         subject,
         text,
@@ -219,7 +261,7 @@ export async function testSmtp(target: SmtpScope, to: string, organizationName: 
     to,
     template: 'test',
     vars: { organization: organizationName },
-    useRow: row,
+    sender: senderFromRow(row),
   })
   await masterPool.query('UPDATE smtp_settings SET last_test_at = now(), last_test_ok = $2, last_test_error = $3 WHERE id = $1',
     [row.id, result.ok, result.ok ? null : result.error.slice(0, 1000)])

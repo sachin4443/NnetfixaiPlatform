@@ -49,6 +49,7 @@ export type OutboundMessage = {
   subject: string
   text: string
   html?: string
+  replyTo?: string
   inReplyTo?: string
   references?: string
 }
@@ -61,6 +62,7 @@ export async function sendViaSmtp(endpoint: SmtpEndpoint, auth: MailAuth, messag
       from: message.from,
       to: message.to.join(', '),
       cc: message.cc?.length ? message.cc.join(', ') : undefined,
+      replyTo: message.replyTo,
       subject: message.subject,
       text: message.text,
       html: message.html,

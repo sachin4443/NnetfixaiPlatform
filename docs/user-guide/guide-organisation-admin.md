@@ -151,6 +151,35 @@ Menu: **Data & integrations → Import center**. Types: Employees, Departments, 
 
 ![Import preview](../screenshots/employees/10-import-preview-errors.png)
 
+### Company data migration (several files at once)
+
+Use this to bring in existing company data, for example three files: **company profiles**, **directors** and **addresses**. You can add more files (any Organisation master tab, or group companies).
+
+1. **Import center → Company data migration (several files)**.
+2. Drop or choose all the files together. The portal recognises each sheet from its column headings (sheets such as *Field guide* are skipped), even if the headings are not on the first row.
+3. Click **Check files**. Nothing is saved yet. For each file you see:
+   - how many rows are ready, new or an update of existing data;
+   - **Skipped rows**, with the reason (for example "Full legal name and DIN are both empty", "Company not found");
+   - **Fixed automatically / notes**, for example:
+     - an empty company code takes the group company code (GC-…);
+     - PAN written as "Not Available" is left empty, and a PAN already used by another company is left empty on the second one;
+     - "Limited company" is read as *Public limited company*; an unknown entity type is saved as *Other*;
+     - "DIN-NAME" in one cell is split into DIN and name;
+     - text that is not a date (e.g. a name in the date column) is left empty;
+     - an address whose *Effective to* equals *Effective from* is treated as current.
+4. **Download check report** saves this list as a CSV file. Fix the files if needed and check again.
+5. Click **Import now**. Companies, their group companies, directors and addresses are saved together and linked: rows find their company by **company code**, **group company code** or **company name** (spelling of "Pvt Ltd" and capitals do not matter), including companies created by the same import.
+6. Importing the same files again updates the existing rows; it does not create duplicates.
+7. **Migration history** lists every import. **Undo** removes what that import created (companies, group companies and records). Rows it only updated keep their new values.
+
+You need the **Import** right on *Organisation records*; Undo also needs **Delete**.
+
+![Files added](../screenshots/guide/migration-01-files.png)
+
+![Check result](../screenshots/guide/migration-02-check.png)
+
+![Imported, with history and Undo](../screenshots/guide/migration-03-imported.png)
+
 ## 7. Integrations
 
 Menu: **Data & integrations → Integrations & data sources**.
@@ -235,6 +264,8 @@ Each person chooses their own language in **Settings → My profile → Language
 | Set our mail server | Integrations & data sources → Email (SMTP) |
 | See plan, expiry, usage | Settings |
 | Change my password | Settings → My profile → Sign-in & security |
+| Load company, director and address files together | Import center → Company data migration |
+| Take back an import | Import center → Company data migration → Migration history → Undo |
 | Add my photo | Settings → My profile → Upload photo |
 | Use the portal in Hindi or Tamil | Settings → My profile → Language |
 | See who changed what | User rights → Audit trail |

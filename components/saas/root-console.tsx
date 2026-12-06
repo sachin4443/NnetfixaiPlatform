@@ -250,7 +250,7 @@ function OrganisationPanel({ id, plans, onClose }: { id: string; plans: Plan[]; 
   const [data, setData] = useState<OrgDetail | null>(null)
   const [message, setMessage] = useState<{ tone: 'error' | 'ok' | 'info'; text: string } | null>(null)
   const [sub, setSub] = useState({ planCode: '', billingCycle: 'yearly', subscriptionStart: '', subscriptionExpiry: '' })
-  const [section, setSection] = useState<'overview' | 'email'>('overview')
+  const [section, setSection] = useState<'overview' | 'email' | 'data'>('overview')
   const load = useCallback(async () => {
     const result = await api<OrgDetail>(`/api/root/organizations/${id}`)
     if (!result.ok) { setMessage({ tone: 'error', text: result.data.error ?? 'Could not load.' }); return }
@@ -302,9 +302,9 @@ function OrganisationPanel({ id, plans, onClose }: { id: string; plans: Plan[]; 
         <Badge value={String(o.status)} /><Badge value={String(o.provisioning_status)} />
         <span className="text-xs text-slate-500">Database {String(o.database_name)} · schema {String(o.schema_version ?? '—')}</span>
       </div>
-      <div className="mb-4 flex gap-1">{(['overview', 'email'] as const).map((s) => <button key={s} onClick={() => setSection(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${section === s ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500'}`}>{s === 'overview' ? 'Overview' : 'Email (SMTP)'}</button>)}</div>
+      <div className="mb-4 flex gap-1">{(['overview', 'email', 'data'] as const).map((s) => <button key={s} onClick={() => setSection(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${section === s ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500'}`}>{s === 'overview' ? 'Overview' : s === 'email' ? 'Email (SMTP)' : 'Data reset'}</button>)}</div>
       {message && <div className="mb-4"><Message tone={message.tone}>{message.text}</Message></div>}
-      {section === 'email' ? <SmtpForm endpoint={`/api/root/smtp?organizationId=${id}`} title={`Own email server of ${o.name}`} note="The organisation can also fill this in itself (Settings → Integrations). Leave empty to use the platform server." /> : (
+      {section === 'data' ? <ResetData id={id} code={String(o.code)} ready={o.provisioning_status === 'Ready'} /> : section === 'email' ? <SmtpForm endpoint={`/api/root/smtp?organizationId=${id}`} title={`Own email server of ${o.name}`} note="The organisation can also fill this in itself (Settings → Integrations). Leave empty to use the platform server." /> : (
         <div className="flex flex-col gap-5">
           <Card title="Status & access" actions={<Button onClick={openSupport} disabled={o.provisioning_status !== 'Ready'}>Open organisation (support)</Button>}>
             <div className="flex flex-wrap gap-2">
@@ -345,6 +345,58 @@ function OrganisationPanel({ id, plans, onClose }: { id: string; plans: Plan[]; 
         </div>
       )}
     </Drawer>
+  )
+}
+
+// ------------------------------------------------------------------ data reset
+
+type ResetInfo = { code: string; scopes: Record<string, { label: string; description: string }>; counts: { master: { companies: number; groups: number; records: number }; employees: { employees: number } } }
+
+/** Clears an organisation's business data (keeps the organisation, logins, rights and settings). */
+function ResetData({ id, code, ready }: { id: string; code: string; ready: boolean }) {
+  const [info, setInfo] = useState<ResetInfo | null>(null)
+  const [scopes, setScopes] = useState<string[]>([])
+  const [confirm, setConfirm] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'error' | 'ok' | 'info'; text: string } | null>(null)
+  const load = useCallback(async () => {
+    const r = await api<ResetInfo>(`/api/root/organizations/${id}/reset`)
+    if (r.ok) setInfo(r.data); else setMessage({ tone: 'error', text: r.data.error ?? 'Could not load.' })
+  }, [id])
+  useEffect(() => { if (ready) void load() }, [load, ready])
+  if (!ready) return <Message tone="info">The organisation database is not ready yet.</Message>
+  if (!info) return message ? <Message tone={message.tone}>{message.text}</Message> : <p className="text-sm">Loading…</p>
+  const counts: Record<string, string> = {
+    master: `${info.counts.master.companies} companies · ${info.counts.master.groups} group companies · ${info.counts.master.records} records`,
+    employees: `${info.counts.employees.employees} employees`,
+  }
+  const run = async () => {
+    setBusy(true); setMessage(null)
+    const r = await api<{ removed: Record<string, number> }>(`/api/root/organizations/${id}/reset`, { method: 'POST', json: { scopes, confirm, reason } })
+    setBusy(false)
+    if (!r.ok) { setMessage({ tone: 'error', text: r.data.error ?? 'Reset failed.' }); return }
+    const total = Object.values(r.data.removed).reduce((a, b) => a + b, 0)
+    setMessage({ tone: 'ok', text: `Done: ${total} rows removed. The organisation, its logins, rights and settings are unchanged.` })
+    setScopes([]); setConfirm(''); setReason('')
+    await load()
+  }
+  return (
+    <Card title="Reset organisation data">
+      <p className="mb-3 text-xs leading-5 text-slate-500">Use this to clear test or wrongly imported data. The organisation, its users and logins, rights, settings, plan and billing stay as they are. This cannot be undone — export what you need first. To remove only one data migration, use <b>Import center → Company data migration → Undo</b> inside the organisation.</p>
+      <div className="flex flex-col gap-2">
+        {Object.entries(info.scopes).map(([key, scope]) => <label key={key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm">
+          <input type="checkbox" className="mt-1" checked={scopes.includes(key)} onChange={(e) => setScopes(e.target.checked ? [...scopes, key] : scopes.filter((s) => s !== key))} />
+          <span><span className="font-semibold text-[#102d4b]">{scope.label}</span> <span className="text-xs text-slate-500">— now {counts[key]}</span><span className="mt-0.5 block text-xs text-slate-500">{scope.description}</span></span>
+        </label>)}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="Reason (kept in the audit log)"><input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. Remove trial migration data" /></Field>
+        <Field label={`Type the organisation code ${info.code} to confirm`}><input aria-label="Confirm organisation code" className={inputClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></Field>
+      </div>
+      {message && <div className="mt-3"><Message tone={message.tone}>{message.text}</Message></div>}
+      <div className="mt-4"><Button variant="danger" disabled={busy || !scopes.length || confirm.trim().toUpperCase() !== info.code.toUpperCase() || reason.trim().length < 5} onClick={() => void run()}>{busy ? 'Clearing…' : 'Clear selected data'}</Button></div>
+    </Card>
   )
 }
 

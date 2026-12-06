@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Download, FileSpreadsheet, RotateCcw, Upload, XCircle } from 'lucide-react'
 import { api, Badge, Button, Card, Field, fmtDate, inputClass, Message, Table, Td } from '@/components/saas/ui'
+import { DataMigration } from './data-migration'
 
 /**
  * Reusable Excel import: Select type → Download template → Upload → Map / validate columns
@@ -33,6 +34,7 @@ export function ImportCenter({ initialType }: { initialType?: string }) {
   const [mode, setMode] = useState<'valid-only' | 'all-or-nothing'>('valid-only')
   const [summary, setSummary] = useState<Summary | null>(null)
   const [onlyErrors, setOnlyErrors] = useState(false)
+  const [view, setView] = useState<'single' | 'migration'>('single')
 
   const load = useCallback(async () => {
     const { ok, data } = await api<{ types: TypeInfo[]; history: History[] }>('/api/imports')
@@ -75,6 +77,13 @@ export function ImportCenter({ initialType }: { initialType?: string }) {
         <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#102d4b]">Import center</h1>
         <p className="text-[13px] text-slate-500">Import masters from Excel. Every row is validated first; nothing is saved until you confirm.</p>
       </div>
+
+      <div role="tablist" className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+        {([['single', 'One master (one file)'], ...(types.some((t) => t.key === 'companies') ? [['migration', 'Company data migration (several files)']] : [])] as Array<[typeof view, string]>).map(([key, label]) =>
+          <button key={key} role="tab" aria-selected={view === key} onClick={() => setView(key)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${view === key ? 'bg-[#08233f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{label}</button>)}
+      </div>
+
+      {view === 'migration' ? <DataMigration /> : <>
 
       <ol className="flex flex-wrap gap-2">{STEPS.map((label, i) => <li key={label} className={`rounded-full px-3 py-1 text-[11px] font-semibold ${i === step ? 'bg-[#08233f] text-white' : i < step ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>{i + 1}. {label}</li>)}</ol>
       {error && <Message tone="error">{error}</Message>}
@@ -149,6 +158,7 @@ export function ImportCenter({ initialType }: { initialType?: string }) {
           </tr>)}
         </Table>
       </Card>
+      </>}
     </div>
   )
 }

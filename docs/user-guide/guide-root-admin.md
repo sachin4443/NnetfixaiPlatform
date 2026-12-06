@@ -119,6 +119,21 @@ Root does not see an organisation's business data. When an organisation needs he
 
 **Example: activate a user of an organisation.** Open the support session, then **User rights → Users**, click the user, type a login password and click **Create login / reset password**. The organisation administrator guide explains these screens in detail.
 
+### Data reset (clear an organisation's data)
+
+Use this when trial or wrongly imported data must go, for example after a test data migration.
+
+1. **Organisations → Manage → Data reset**.
+2. Tick what to clear (the current counts are shown):
+   - **Companies & company data**: group companies, companies, every Organisation master tab (directors, addresses, registrations, banking, documents …), the property, GST and other records linked to those companies, and their import and migration history.
+   - **Employees**: employees, their documents and history, departments and designations. Choose this as well when employees are linked to the companies.
+3. Write the reason (kept in the audit log) and type the organisation code to confirm.
+4. Click **Clear selected data**.
+
+The organisation itself, its users and logins, rights, settings, plan and billing stay as they are. A reset cannot be undone. To remove only one import, open the organisation (support) and use **Import center → Company data migration → Undo**.
+
+![Data reset](../screenshots/guide/root-12-data-reset.png)
+
 ## 5. Plans
 
 - **New plan** creates a plan; click a row to edit it.
@@ -181,3 +196,4 @@ The **Help** button (bottom right) answers questions in the language you choose 
 | Set the mail server | Email |
 | See who did what | Audit |
 | Change my own password, photo or language | Settings |
+| Clear an organisation's data | Organisations → Manage → Data reset |

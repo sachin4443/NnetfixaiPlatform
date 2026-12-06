@@ -143,6 +143,7 @@ const AREAS: Array<[prefix: string, surface: string]> = [
   ['/api/email-intelligence', 'Email records'],
   ['/api/executive-dashboard', 'Executive dashboard'],
   ['/api/integrations', 'Integrations & data sources'],
+  ['/api/employees', 'Employee records'],
 ]
 
 /** Requests that only read or analyse, although they use POST / PUT. */
@@ -163,11 +164,15 @@ export function apiRuleFor(method: string, pathname: string): ApiRule {
   if (!area) return null
   const surface = area[1]
   const verb = method.toUpperCase()
+  // Employee export: the route itself allows Excel with Export, PDF with Print or Export.
+  if (path === '/api/employees/export') return { surface, action: 'view' }
   if (/\/export(\/|$)/.test(path)) return { surface, action: 'export' }
   if (/\/import(\/|$)/.test(path)) return { surface, action: 'import' }
   if (path === '/api/finance/pdf') return { surface, action: 'print' }
   if (verb !== 'GET' && verb !== 'HEAD') {
     if (READ_ONLY_POSTS.includes(path)) return { surface, action: 'view' }
+    // Showing a masked number in full is a read; the route itself needs Edit on salary & bank.
+    if (verb === 'POST' && /^\/api\/employees\/[^/]+\/reveal$/.test(path)) return { surface, action: 'view' }
     // Test / sync a Tally connection: the route itself requires Import or Manage settings.
     if (verb === 'POST' && /^\/api\/integrations\/tally\/[^/]+$/.test(path)) return { surface, action: 'view' }
     if (/\/(config|settings|rules|security)(\/|$)/.test(path) || /\/accounts(\/|$)/.test(path)) return { surface, action: 'manage_settings' }

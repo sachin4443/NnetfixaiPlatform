@@ -1,33 +1,35 @@
 'use client'
 
 import { useState } from 'react'
+import { useAccount } from '@/components/account/account-provider'
 import { api, Button, Field, inputClass, Message } from './ui'
 
 /** Used at first sign-in (temporary password) and from Settings. */
-export function ChangePasswordForm({ onDone, title = 'Change password' }: { onDone?: () => void; title?: string }) {
+export function ChangePasswordForm({ onDone, title }: { onDone?: () => void; title?: string }) {
+  const { t } = useAccount()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [state, setState] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const submit = async () => {
-    if (next !== confirm) { setState({ tone: 'error', text: 'The new passwords do not match.' }); return }
+    if (next !== confirm) { setState({ tone: 'error', text: t('pw.mismatch') }); return }
     setBusy(true)
     const result = await api('/api/account/password', { method: 'POST', json: { currentPassword: current, newPassword: next } })
     setBusy(false)
     if (!result.ok) { setState({ tone: 'error', text: result.data.error ?? 'Could not change the password.' }); return }
-    setState({ tone: 'ok', text: 'Password changed.' })
+    setState({ tone: 'ok', text: t('pw.changed') })
     setCurrent(''); setNext(''); setConfirm('')
     onDone?.()
   }
   return (
     <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-      <h2 className="text-sm font-bold text-[#102d4b]">{title}</h2>
-      <Field label="Current password"><input className={inputClass} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
-      <Field label="New password" hint="At least 8 characters with a letter and a digit."><input className={inputClass} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} /></Field>
-      <Field label="Repeat new password"><input className={inputClass} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></Field>
+      <h2 className="text-sm font-bold text-[#102d4b]">{title ?? t('pw.change')}</h2>
+      <Field label={t('pw.current')}><input className={inputClass} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></Field>
+      <Field label={t('pw.new')} hint={t('pw.rule')}><input className={inputClass} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} /></Field>
+      <Field label={t('pw.repeat')}><input className={inputClass} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></Field>
       {state && <Message tone={state.tone}>{state.text}</Message>}
-      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</Button>
+      <Button type="submit" disabled={busy}>{busy ? t('pw.saving') : t('pw.change')}</Button>
     </form>
   )
 }

@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ChangePasswordForm } from './change-password'
+import { useAccount } from '@/components/account/account-provider'
+import { MyProfilePage } from '@/components/account/my-profile'
 import { api, Badge, Button, Card, Field, fmtMoney, inputClass, Message, Table, Td } from './ui'
 
 type Profile = Record<string, string | number | boolean | null>
@@ -16,6 +17,7 @@ const FIELDS: Array<[string, string]> = [['name', 'Organisation name'], ['regist
 
 /** Settings of the signed-in user's organisation: profile, subscription, usage, own password. */
 export function OrganizationSettings() {
+  const { t, menu } = useAccount()
   const [data, setData] = useState<Data | null>(null)
   const [form, setForm] = useState<Profile>({})
   const [message, setMessage] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null)
@@ -37,8 +39,13 @@ export function OrganizationSettings() {
   const storageUsedMb = Math.round(data.usage.storageBytes / 1048576)
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5 px-4 py-7 sm:px-7">
-      <div><h1 className="text-2xl font-semibold text-[#102d4b]">Settings</h1><p className="text-sm text-slate-500">Organisation #{String(o.orgNumber)} · {String(o.code)}</p></div>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div><h1 className="text-2xl font-semibold text-[#102d4b]">{menu('Settings')}</h1><p className="text-sm text-slate-500">Organisation #{String(o.orgNumber)} · {String(o.code)}</p></div>
+      <section aria-labelledby="my-profile-heading" className="flex flex-col gap-3">
+        <div><h2 id="my-profile-heading" className="text-lg font-semibold text-[#102d4b]">{t('profile.title')}</h2><p className="text-xs text-slate-500">{t('profile.intro')}</p></div>
+        <MyProfilePage compact />
+      </section>
+      <h2 className="mt-2 text-lg font-semibold text-[#102d4b]">Organisation</h2>
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Subscription">
           <div className="flex flex-col gap-1 text-sm">
             <div>Plan: <b>{String(o.plan ?? '—')}</b> {o.isFree ? '(free)' : `· ${String(o.billingCycle)}`}</div>
@@ -55,7 +62,6 @@ export function OrganizationSettings() {
             {data.usage.storageMb && storageUsedMb > data.usage.storageMb * 0.8 && <Message tone="error">Storage is above 80% of the plan limit.</Message>}
           </div>
         </Card>
-        <Card><ChangePasswordForm /></Card>
       </div>
       <Card title="Organisation profile" actions={data.canEdit && <Button onClick={save}>Save profile</Button>}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

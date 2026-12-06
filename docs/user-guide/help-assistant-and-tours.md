@@ -6,7 +6,16 @@ The **Help** button sits at the bottom-right of every screen. It is available:
 
 ## 1. Ask a question
 
-Click **Help** and type your question in English or Hinglish. Some examples:
+Click **Help** and type your question. Answers come in English by default. Choose another language in the **Answer language** list at the top of the panel (or in **Settings → My profile → Language**); the choice is remembered for your login.
+
+| Language | How it works |
+|---|---|
+| English, Hinglish, हिन्दी (Hindi), தமிழ் (Tamil) | Built in. Works without the AI service. You can type the question in Hindi or Tamil script too. |
+| Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Punjabi, Odia, Urdu (marked **AI**) | Need the AI service (`AI_GATEWAY_API_KEY`). Without it the answer comes in English with a short notice. |
+
+In Hindi and Tamil, menu names match the translated menu; button names inside screens stay in English, in quotes, because those screens are still in English.
+
+Some examples:
 - "user ko active kaise kare"
 - "rights kaise dete hai"
 - "settings kahan hai"

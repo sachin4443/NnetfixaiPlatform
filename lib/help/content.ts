@@ -45,11 +45,12 @@ export type MenuInfo = { label: string; group: string; audiences: Audience[]; de
 const ORG: Audience[] = ['org-admin', 'user']
 
 export const ROOT_MENUS: MenuInfo[] = [
-  { label: 'Dashboard', group: 'Root console', audiences: ['root'], description: 'Platform figures: organisations (active, pending, suspended, setup failed, expiring), users, logins in the last 24 hours, database storage, money collected and outstanding. Your own password change is also here.', keywords: ['dashboard', 'overview', 'figures', 'stats', 'summary'] },
+  { label: 'Dashboard', group: 'Root console', audiences: ['root'], description: 'Platform figures: organisations (active, pending, suspended, setup failed, expiring), users, logins in the last 24 hours, database storage, money collected and outstanding.', keywords: ['dashboard', 'overview', 'figures', 'stats', 'summary'] },
   { label: 'Organisations', group: 'Root console', audiences: ['root'], description: 'Every organisation (tenant) with plan, status, setup, expiry, users and administrator. Create organisations and open "Manage" for status, subscription, email server, users, setup log and audit.', keywords: ['organisation', 'organization', 'tenant', 'client', 'customer', 'company list'] },
   { label: 'Plans', group: 'Root console', audiences: ['root'], description: 'Subscription plans: free or paid, monthly / yearly price, tax %, trial days, limits on users, companies and storage.', keywords: ['plan', 'plans', 'package', 'pricing', 'subscription plan', 'limit'] },
   { label: 'Billing', group: 'Root console', audiences: ['root'], description: 'Subscription invoices of all organisations: record payments, cancel, print PDF, export to Excel.', keywords: ['billing', 'invoice', 'payment', 'paid', 'due', 'outstanding'] },
   { label: 'Email', group: 'Root console', audiences: ['root'], description: 'The platform email (SMTP) server used for platform mails and by every organisation without its own server.', keywords: ['email', 'smtp', 'mail server', 'mail'] },
+  { label: 'Settings', group: 'Root console', audiences: ['root'], description: 'Your own profile: name, mobile, designation, photo, portal language, help assistant language and password.', keywords: ['settings', 'setting', 'profile', 'my profile', 'photo', 'language', 'password', 'site settings'] },
   { label: 'Audit', group: 'Root console', audiences: ['root'], description: 'Platform audit trail and login history (successful and failed), with search and Excel / PDF export.', keywords: ['audit', 'log', 'history', 'login history', 'who did'] },
 ]
 
@@ -89,7 +90,7 @@ export const ORG_MENUS: MenuInfo[] = [
   { label: 'User rights', group: 'Administration', audiences: ORG, description: 'Users (add, create login, activate, suspend), roles and their rights, each user\'s own rights (View, Add, Edit, Delete, Approve, Export, Import, Print, Manage settings), access policies and audit trail.', keywords: ['user', 'users', 'rights', 'role', 'permission', 'access', 'login'] },
   { label: 'Security & audit', group: 'Administration', audiences: ORG, description: 'Security and audit views.', keywords: ['security', 'audit'] },
   { label: 'AI models', group: 'Administration', audiences: ORG, description: 'AI models used by the portal.', keywords: ['ai model', 'model'] },
-  { label: 'Settings', group: 'Administration', audiences: ORG, description: 'Your organisation: profile (name, GSTIN, address, contact), subscription and expiry, usage against plan limits, subscription invoices, and change your own password.', keywords: ['settings', 'setting', 'profile', 'subscription', 'password', 'plan', 'usage'] },
+  { label: 'Settings', group: 'Administration', audiences: ORG, description: 'Your organisation: profile (name, GSTIN, address, contact), subscription and expiry, usage against plan limits, subscription invoices, and My profile (photo, mobile, portal and help language, password).', keywords: ['settings', 'setting', 'profile', 'subscription', 'password', 'plan', 'usage'] },
 ]
 
 // ─────────────────────────────────────────────────────────────── articles
@@ -241,11 +242,21 @@ export const ARTICLES: HelpArticle[] = [
     id: 'root-own-password', audiences: ['root'],
     title: 'Change your own password', titleHi: 'Apna password kaise badlein',
     keywords: ['change my password', 'my password', 'own password', 'password change', 'password badalna'],
-    summary: 'Dashboard → the "Change password" card.',
-    summaryHi: 'Dashboard par neeche "Change password" card me purana aur naya password daaliye.',
-    steps: ['Open the Dashboard tab.', 'In the change-password card enter the current and the new password and save.'],
-    where: { nav: 'Dashboard' },
+    summary: 'Settings (top bar) → "Sign-in & security" → Change password.',
+    summaryHi: 'Upar "Settings" tab kholiye; "Sign-in & security" me purana aur naya password daal kar "Change password" dabaiye.',
+    steps: ['Click the "Settings" tab at the top (or your photo / name at the top right).', 'In "Sign-in & security" enter the current password and the new one twice.', 'Click "Change password". Other devices are signed out.'],
+    where: { nav: 'Settings' },
   },
+  {
+    id: 'root-profile', audiences: ['root'],
+    title: 'Update your profile, photo or language', titleHi: 'Apni profile, photo ya language kaise badlein',
+    keywords: ['profile', 'my profile', 'photo', 'picture', 'avatar', 'language', 'bhasha', 'hindi', 'tamil', 'english', 'hinglish', 'name change', 'mobile number'],
+    summary: 'Settings (top bar): personal details, photo, portal language, help assistant language and password.',
+    summaryHi: 'Upar "Settings" tab me naam, mobile, designation, photo, portal ki language aur chatbot ki language — sab yahin badalte hain.',
+    steps: ['Click the "Settings" tab at the top (or your photo / name at the top right).', 'Personal details: change name, mobile or designation and click "Save profile". "Upload photo" adds your photo (JPG, PNG or WEBP, up to 2 MB).', 'Language: choose the portal language and the help assistant language, then click "Save language". The menus change at once.'],
+    where: { nav: 'Settings' },
+  },
+
 
   {
     id: 'root-guides', audiences: ['root'],
@@ -323,11 +334,21 @@ export const ARTICLES: HelpArticle[] = [
     id: 'org-own-password', audiences: ['org-admin', 'user'],
     title: 'Change your own password', titleHi: 'Apna password kaise badlein',
     keywords: ['change my password', 'my password', 'password change', 'own password', 'password badalna', 'apna password'],
-    summary: 'Settings → the change-password card.',
-    summaryHi: 'Settings kholiye, neeche password card me purana aur naya password daal kar save karein.',
-    steps: ['Open Settings (Administration group).', 'In the password card enter your current password and the new one, and save.'],
+    summary: 'Settings → My profile → "Sign-in & security" → Change password.',
+    summaryHi: 'Settings kholiye; "My profile" me "Sign-in & security" card me purana aur naya password daal kar "Change password" dabaiye.',
+    steps: ['Open Settings (Administration group), or click your photo at the top right.', 'In "Sign-in & security" enter your current password and the new one twice.', 'Click "Change password". Other devices are signed out.'],
     where: { nav: 'Settings' },
   },
+  {
+    id: 'org-profile', audiences: ['org-admin', 'user'],
+    title: 'Update your profile, photo or language', titleHi: 'Apni profile, photo ya language kaise badlein',
+    keywords: ['profile', 'my profile', 'photo', 'picture', 'avatar', 'language', 'bhasha', 'hindi', 'tamil', 'english', 'hinglish', 'mobile number'],
+    summary: 'Settings → My profile: mobile, designation, photo, portal language and help assistant language.',
+    summaryHi: 'Settings → "My profile" me mobile, designation, photo, portal ki language aur chatbot ki language badal sakte hain.',
+    steps: ['Open Settings (Administration group), or click your photo at the top right.', '"Personal details": change mobile or designation and click "Save profile"; "Upload photo" adds your photo. Your name is set by your administrator.', '"Language": choose the portal language and the help assistant language, then click "Save language". The menus change at once.'],
+    where: { nav: 'Settings' },
+  },
+
   {
     id: 'org-settings', audiences: ['org-admin', 'user'],
     title: 'Organisation profile, subscription and usage', titleHi: 'Organisation ki settings kahan hain',
@@ -515,7 +536,7 @@ export const TOURS: Tour[] = [
     id: 'root', audience: 'root', title: 'Root Admin console tour',
     steps: [
       { title: 'Welcome, Root Administrator', body: 'This console manages the whole platform: organisations, plans, billing, email and audit. It never shows an organisation\'s business data unless you open a support session.' },
-      { nav: 'Dashboard', title: 'Dashboard', body: 'Platform figures at a glance: organisations by status, users, logins, storage, money collected and outstanding. Your own password change is at the bottom.' },
+      { nav: 'Dashboard', title: 'Dashboard', body: 'Platform figures at a glance: organisations by status, users, logins, storage, money collected and outstanding.' },
       { nav: 'Organisations', title: 'Organisations', body: 'Every organisation with plan, status, setup and expiry. Use search, filters and Excel / PDF here.' },
       { nav: 'Organisations', highlight: 'New organisation', title: 'Create an organisation', body: 'Choose Free or a paid plan, activate now or later, and give the administrator a temporary password. Its own database is created automatically.' },
       { nav: 'Organisations', highlight: 'Manage', title: 'Manage an organisation', body: 'Activate / suspend, change subscription, create invoices, set its email server, reset the administrator password, see users and open its portal for support.' },
@@ -523,6 +544,7 @@ export const TOURS: Tour[] = [
       { nav: 'Billing', title: 'Billing', body: 'All subscription invoices: record payments, print PDF, cancel, export.' },
       { nav: 'Email', title: 'Platform email', body: 'The SMTP server used for platform mails and by organisations without their own.' },
       { nav: 'Audit', title: 'Audit', body: 'Every platform action and login, searchable and exportable.' },
+      { nav: 'Settings', title: 'Your settings', body: 'Your profile, photo, language of the portal and of this assistant, and your password.' },
       { highlight: 'Help', title: 'Ask me anytime', body: 'Open Help and ask in English or Hinglish, for example "organisation ko active kaise kare". I can also open the right screen for you. "Guides" has the PDF user guides and the test report.' },
     ],
   },
@@ -536,7 +558,7 @@ export const TOURS: Tour[] = [
       { nav: 'Import center', title: 'Import center', body: 'Bring employees, departments, designations and companies from Excel — every row is checked before anything is saved.' },
       { nav: 'Integrations & data sources', title: 'Integrations', body: 'Connect Tally (detected automatically) and your own email server.' },
       { nav: 'User rights', title: 'User rights', body: 'Add users, create logins, activate / suspend, and decide per role or per user who may View, Add, Edit, Delete, Approve, Export, Import, Print or Manage settings.' },
-      { nav: 'Settings', title: 'Settings', body: 'Organisation profile, subscription, usage against plan limits, invoices and your password.' },
+      { nav: 'Settings', title: 'Settings', body: 'My profile (photo, language, password), organisation profile, subscription, usage against plan limits and invoices.' },
       { highlight: 'Help', title: 'Help is always here', body: 'Ask things like "user ko rights kaise de" or "Tally kahan hai" and I will show you the steps and open the screen. "Guides" has the PDF user guides — give the company user guide to your users.' },
     ],
   },
@@ -547,7 +569,7 @@ export const TOURS: Tour[] = [
       { nav: 'Home', title: 'Home', body: 'All modules grouped by area; the left sidebar has the same groups.' },
       { nav: 'Organisation master', title: 'Companies', body: 'Companies of your organisation and their records.' },
       { nav: 'Employees', title: 'Employees', body: 'Employee directory and profiles (if you have the right).' },
-      { nav: 'Settings', title: 'Settings', body: 'Organisation details and your own password.' },
+      { nav: 'Settings', title: 'Settings', body: 'My profile (photo, language, password) and your organisation\'s details.' },
       { highlight: 'Help', title: 'Need something?', body: 'Ask me "where is …" or "how do I …". If a button is missing, you probably need a right — ask your administrator. "Guides" has your PDF user guide.' },
     ],
   },

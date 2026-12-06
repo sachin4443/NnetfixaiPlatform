@@ -66,18 +66,20 @@ Menu: **Data & integrations → Import center** (only if you have the **Import**
 
 ![Import](../screenshots/employees/09-import-upload.png)
 
-## 6. Settings and your password
+## 6. Settings, your profile and language
 
-Menu: **Administration → Settings**.
+Menu: **Administration → Settings**, or click your name at the bottom of the menu.
 
-- See your organisation's details and plan.
-- **Change password**: enter your current password and the new one (at least 8 characters), then save.
+- **My profile → Personal details**: add your photo (JPG, PNG or WEBP, up to 2 MB), mobile and designation, then **Save profile**. Your name is set by your administrator.
+- **My profile → Language**: choose the portal language (English, Hindi, Hinglish, Tamil) and the help assistant language. English is the default. Menus, Settings, Help and the tour switch at once; detailed screens stay in English for now.
+- **My profile → Sign-in & security**: enter your current password and the new one (at least 8 characters, with a letter and a digit), then **Change password**.
+- Below that you see your organisation's details and plan.
 
 ![Settings](../screenshots/guide/user-05-settings.png)
 
 ## 7. Help assistant and tour
 
-- Click **Help** and ask in English or Hinglish, for example "apna password kaise badlu" or "export button nahi dikh raha".
+- Click **Help** and ask in your language (choose it in the *Answer language* list at the top of the panel), for example "apna password kaise badlu" or "export button nahi dikh raha".
 - **Show me** opens the screen and highlights the button.
 - If a task is done only by your administrator, the answer says so. If you lack a right, it names the right to ask for.
 - **Help → Tour** walks you through the portal. **Help → User guides (PDF)** downloads this guide.
@@ -90,7 +92,8 @@ Menu: **Administration → Settings**.
 
 | I want to … | Do this |
 |---|---|
-| Change my password | Settings → Change password |
+| Change my password | Settings → My profile → Sign-in & security |
+| Use the portal in Hindi or Tamil | Settings → My profile → Language |
 | Find a menu | Sidebar, Home, or ask Help "… kahan hai" |
 | A button is missing | Ask your administrator for that right |
 | Add an employee | Employees → New employee (Add right) |

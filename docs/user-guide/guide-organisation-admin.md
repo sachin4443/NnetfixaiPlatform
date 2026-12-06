@@ -12,7 +12,7 @@ This guide is for the **organisation administrator**: the person who owns their 
 ### First sign-in
 
 1. Sign in with the email and the temporary password the platform gave you.
-2. Choose your own password (at least 8 characters). Nothing else works until you do.
+2. Choose your own password (at least 8 characters, with a letter and a digit). Nothing else works until you do.
 3. If the platform has not yet activated your organisation, you see "waiting for activation". You can sign in once it is active.
 
 ![Pending activation](../screenshots/saas/14-pending-activation.png)
@@ -42,7 +42,7 @@ Menu: **Administration → User rights**.
 ### Create the login (activate the user)
 
 1. Open **Users** and click the user's name.
-2. Type a **Login password** (at least 8 characters) and click **Create login / reset password**. The status becomes *Active*.
+2. Type a **Login password** (at least 8 characters, with a letter and a digit) and click **Create login / reset password**. The status becomes *Active*.
 3. Give the user their email and password. They can change the password themselves in **Settings**.
 
 Your plan's user limit applies. If it is reached, the portal says so; suspend users who no longer need access, or ask the platform for a larger plan.
@@ -178,21 +178,42 @@ The password is stored encrypted and is never shown again.
 
 ## 8. Settings
 
-Menu: **Administration → Settings**.
+Menu: **Administration → Settings**. You can also click your name or photo at the bottom of the menu.
+
+**My profile** (top of the page) is about you:
+
+- **Personal details**: photo (JPG, PNG or WEBP, up to 2 MB), mobile and designation. Your name and email are set in **User rights → Users**.
+- **Language**: portal language and help assistant language (see below).
+- **Sign-in & security**: change your own password.
+
+**Organisation** (below) is about the whole organisation:
 
 - **Organisation profile**: name, GSTIN, address, contact. Click **Save profile**.
 - **Subscription**: plan and expiry.
 - **Usage**: users, companies and storage against your plan's limits.
 - **Invoices** from the platform.
-- **Change password** for yourself.
 
 To change the plan, contact the platform.
 
 ![Settings](../screenshots/guide/org-10-settings.png)
 
+### Language
+
+Each person chooses their own language in **Settings → My profile → Language**. The default is English.
+
+- **Portal language**: English, हिन्दी (Hindi), Hinglish or தமிழ் (Tamil). Menus, the header, Settings, the help panel and the tour switch at once. Detailed screens (tables, forms) stay in English for now.
+- **Help assistant language**: the four above, plus Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Punjabi, Odia and Urdu. Those extra languages are marked **AI**: they need the AI service on the server. Without it, the answer comes in English with a short notice.
+- The language can also be changed straight from the **Help** panel (the *Answer language* list at the top). It is remembered for your login.
+
+![Portal in Hindi](../screenshots/guide/org-13-portal-hindi.png)
+
+![Help answer in Hindi](../screenshots/guide/org-14-help-hindi.png)
+
+![Portal and help in Tamil](../screenshots/guide/org-15-portal-and-help-tamil.png)
+
 ## 9. Help assistant, tour and these guides
 
-- **Help** answers in English or Hinglish, for example "user ko rights kaise de" or "Tally kahan hai", and **Show me** opens the screen and highlights the button.
+- **Help** answers in the language you choose (English by default; Hindi, Hinglish, Tamil and more), for example "user ko rights kaise de" or "Tally kahan hai", and **Show me** opens the screen and highlights the button.
 - **Help → Tour** walks through the portal.
 - **Help → User guides (PDF)** downloads this guide and the **company user guide**. Give the company user guide to your users.
 
@@ -213,5 +234,7 @@ To change the plan, contact the platform.
 | Connect Tally | Integrations & data sources → Tally |
 | Set our mail server | Integrations & data sources → Email (SMTP) |
 | See plan, expiry, usage | Settings |
-| Change my password | Settings → Change password |
+| Change my password | Settings → My profile → Sign-in & security |
+| Add my photo | Settings → My profile → Upload photo |
+| Use the portal in Hindi or Tamil | Settings → My profile → Language |
 | See who changed what | User rights → Audit trail |

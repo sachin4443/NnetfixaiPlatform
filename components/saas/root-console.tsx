@@ -1,16 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, CreditCard, FileClock, LayoutDashboard, Mail, Package, Plus, RefreshCw, X } from 'lucide-react'
+import { Building2, CreditCard, FileClock, LayoutDashboard, Mail, Package, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { SignOutButton } from '@/components/sign-out-button'
-import { ChangePasswordForm } from './change-password'
+import { useAccount } from '@/components/account/account-provider'
+import { MyAvatar } from '@/components/account/avatar'
+import { MyProfilePage } from '@/components/account/my-profile'
 import { HelpAssistant } from '@/components/help/help-assistant'
 import { exportRows } from './export'
 import { SmtpForm } from './smtp-form'
 import { api, Badge, Button, Card, Field, fmtDate, fmtMoney, inputClass, Message, Table, Td } from './ui'
 
-type Tab = 'Dashboard' | 'Organisations' | 'Plans' | 'Billing' | 'Email' | 'Audit'
-const TABS: Array<[Tab, typeof LayoutDashboard]> = [['Dashboard', LayoutDashboard], ['Organisations', Building2], ['Plans', Package], ['Billing', CreditCard], ['Email', Mail], ['Audit', FileClock]]
+type Tab = 'Dashboard' | 'Organisations' | 'Plans' | 'Billing' | 'Email' | 'Audit' | 'Settings'
+const TABS: Array<[Tab, typeof LayoutDashboard]> = [['Dashboard', LayoutDashboard], ['Organisations', Building2], ['Plans', Package], ['Billing', CreditCard], ['Email', Mail], ['Audit', FileClock], ['Settings', Settings2]]
 
 type Plan = { id: string; code: string; name: string; description: string; isFree: boolean; priceMonthly: number; priceYearly: number; taxPercent: number; trialDays: number; maxCompanies: number | null; maxUsers: number | null; storageMb: number | null; isActive: boolean; sortOrder: number; organizations: number }
 type OrgRow = { id: string; orgNumber: number; code: string; name: string; gstin: string | null; email: string | null; city: string | null; state: string | null; status: string; provisioningStatus: string; provisioningError: string | null; planCode: string | null; planName: string | null; isFree: boolean; billingCycle: string; subscriptionStart: string | null; subscriptionExpiry: string | null; activeUsers: number; maxUsers: number | null; adminEmail: string | null; createdAt: string }
@@ -18,6 +20,7 @@ type OrgRow = { id: string; orgNumber: number; code: string; name: string; gstin
 /** Root Administrator console: platform-wide, master database only. */
 export function RootConsole({ user }: { user: { name: string; email: string } }) {
   const [tab, setTab] = useState<Tab>('Dashboard')
+  const { profile, t, menu } = useAccount()
   const [plans, setPlans] = useState<Plan[]>([])
   const loadPlans = useCallback(async () => {
     const result = await api<{ plans: Plan[] }>('/api/root/plans')
@@ -29,8 +32,11 @@ export function RootConsole({ user }: { user: { name: string; email: string } })
     <div className="min-h-screen bg-[#f5f9fc]">
       <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-5">
         <div className="text-sm font-bold tracking-[0.12em] text-[#08233f]">VANTACORE<span className="text-cyan-500">AI</span> <span className="ml-2 rounded bg-[#08233f] px-2 py-0.5 text-[10px] tracking-normal text-white">Root Admin</span></div>
-        <nav className="flex flex-1 flex-wrap gap-1 overflow-x-auto">{TABS.map(([name, Icon]) => <button key={name} data-nav={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === name ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500 hover:bg-slate-50'}`}><Icon className="size-3.5" />{name}</button>)}</nav>
-        <div className="hidden text-right text-xs sm:block"><div className="font-semibold text-[#102d4b]">{user.name}</div><div className="text-slate-400">{user.email}</div></div>
+        <nav className="flex flex-1 flex-wrap gap-1 overflow-x-auto">{TABS.map(([name, Icon]) => <button key={name} data-nav={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === name ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500 hover:bg-slate-50'}`}><Icon className="size-3.5" />{menu(name)}</button>)}</nav>
+        <button onClick={() => setTab('Settings')} title={t('shell.myProfile')} aria-label={t('shell.myProfile')} className="flex items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-slate-50">
+          <span className="hidden text-right text-xs sm:block"><span className="block font-semibold text-[#102d4b]">{profile.name || user.name}</span><span className="block text-slate-400">{t('role.root')}</span></span>
+          <MyAvatar size={34} />
+        </button>
         <SignOutButton compact />
       </header>
       <main className="mx-auto max-w-[1500px] p-5">
@@ -40,7 +46,7 @@ export function RootConsole({ user }: { user: { name: string; email: string } })
         {tab === 'Billing' && <Billing />}
         {tab === 'Email' && <SmtpForm endpoint="/api/root/smtp" title="Platform email server (default for every organisation)" note="Used for platform mails and by every organisation that has not saved its own SMTP server." />}
         {tab === 'Audit' && <Audit />}
-        {tab === 'Dashboard' && <div className="mt-5 max-w-sm"><Card><ChangePasswordForm /></Card></div>}
+        {tab === 'Settings' && <MyProfilePage />}
       </main>
       <HelpAssistant audience="root" userKey={user.email} />
     </div>

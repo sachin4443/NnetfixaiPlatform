@@ -19,8 +19,8 @@ async function signIn(email, password) {
   }
   return { status: r.status, cookie: (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ') }
 }
-async function ask(cookie, question) {
-  const r = await fetch(`${BASE}/api/help/ask`, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ question }) })
+async function ask(cookie, question, language) {
+  const r = await fetch(`${BASE}/api/help/ask`, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ question, ...(language ? { language } : {}) }) })
   const json = await r.json().catch(() => null)
   return { status: r.status, json }
 }
@@ -69,7 +69,8 @@ for (const [id, q, expected] of orgCases) {
 }
 r = await ask(org.cookie, 'user ko active kaise kru')
 record('HA-19', 'Answer carries steps and the screen to open (User rights → Users)', 'nav=User rights click=Users', JSON.stringify(r.json?.articles?.[0]?.where), r.json?.articles?.[0]?.where?.nav === 'User rights' && r.json?.articles?.[0]?.where?.click === 'Users' && r.json?.articles?.[0]?.steps?.length >= 2)
-record('HA-20', 'Hinglish question → Hinglish answer', 'hinglish + "dabaiye"', `${r.json?.language} ${r.json?.answer?.slice(0, 60)}`, r.json?.language === 'hinglish' && /dabaiye|kholiye/.test(r.json?.answer ?? ''))
+r = await ask(org.cookie, 'user ko active kaise kru', 'hinglish')
+record('HA-20', 'Hinglish chosen → Hinglish answer', 'hinglish + "dabaiye"', `${r.json?.language} ${r.json?.answer?.slice(0, 60)}`, r.json?.language === 'hinglish' && /dabaiye|kholiye/.test(r.json?.answer ?? ''))
 r = await ask(org.cookie, 'How do I activate a user?')
 record('HA-21', 'English question → English answer', 'en', `${r.json?.language} ${r.json?.answer?.slice(0, 60)}`, r.json?.language === 'en' && /^User rights/.test(r.json?.answer ?? ''))
 r = await ask(org.cookie, 'GST notice kahan dekhu')
@@ -78,6 +79,22 @@ r = await ask(org.cookie, 'kaunsa menu employees ka kaam karta hai')
 record('HA-23', 'Which menu does what: Employees', 'Employees', r.json?.menus?.[0]?.label, r.json?.menus?.[0]?.label === 'Employees')
 r = await ask(org.cookie, 'new organisation kaise banaye')
 record('HA-24', 'Organisation admin asking a Root-only task → told who does it', 'Root Administrator', r.json?.answer?.slice(0, 90), /Root Administrator|platform/.test(r.json?.answer ?? '') || top(r) === 'org-companies')
+
+// Answer languages (default English; Hindi and Tamil are built in; others need the AI service)
+r = await ask(org.cookie, 'user ko active kaise kru', 'en')
+record('HL-01', 'English chosen → English answer even for a Hinglish question', 'en', `${r.json?.language} ${r.json?.answer?.slice(0, 50)}`, r.json?.language === 'en' && !/dabaiye|kholiye/.test(r.json?.answer ?? '') && top(r) === 'org-activate-user')
+r = await ask(org.cookie, 'user ko active kaise kru', 'hi')
+record('HL-02', 'Hindi chosen → answer in Devanagari', 'hi + Devanagari', `${r.json?.language} ${r.json?.answer?.slice(0, 40)}`, r.json?.language === 'hi' && /[\u0900-\u097F]/.test(r.json?.answer ?? '') && top(r) === 'org-activate-user')
+r = await ask(org.cookie, 'यूज़र को सक्रिय कैसे करें', 'hi')
+record('HL-03', 'Question typed in Hindi finds the right article', 'org-activate-user', top(r), top(r) === 'org-activate-user')
+r = await ask(org.cookie, 'பயனரை செயல்படுத்துவது எப்படி', 'ta')
+record('HL-04', 'Question typed in Tamil → Tamil answer, right article', 'ta + Tamil + org-activate-user', `${r.json?.language} ${top(r)} ${r.json?.answer?.slice(0, 30)}`, r.json?.language === 'ta' && /[\u0B80-\u0BFF]/.test(r.json?.answer ?? '') && top(r) === 'org-activate-user')
+r = await ask(org.cookie, 'portal ki setting kha hai', 'hi')
+record('HL-05', 'Menu names in a Hindi answer match the Hindi sidebar', 'name = सेटिंग्स', `${r.json?.menus?.[0]?.label}/${r.json?.menus?.[0]?.name}`, r.json?.menus?.[0]?.label === 'Settings' && /सेटिंग/.test(r.json?.menus?.[0]?.name ?? ''))
+r = await ask(org.cookie, 'how do I activate a user', 'te')
+record('HL-06', 'Telugu (AI language) without an AI key → English guide answer with a notice', 'answerLanguage=en + notice', `${r.json?.language}/${r.json?.answerLanguage} ${r.json?.notice?.slice(0, 40)}`, process.env.EXPECT_SOURCE === 'ai' ? r.json?.source === 'ai' : (r.json?.language === 'te' && r.json?.answerLanguage === 'en' && /Telugu/.test(r.json?.notice ?? '') && top(r) === 'org-activate-user'))
+r = await ask(org.cookie, 'user ko active kaise kru', 'klingon')
+record('HL-07', 'Unknown language code falls back to the profile language (English)', 'en', r.json?.language, r.status === 200 && r.json?.language === 'en')
 
 // Company user (limited rights)
 r = await ask(user.cookie, 'naya user kaise add kare')

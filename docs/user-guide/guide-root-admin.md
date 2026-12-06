@@ -38,7 +38,7 @@ Inside an organisation, every menu has nine rights: **View, Add, Edit, Delete, A
 ## 2. First sign-in
 
 1. Open the portal and sign in with the Root email and the temporary password you were given.
-2. The portal asks you to choose your own password (at least 8 characters). Nothing else works until you do.
+2. The portal asks you to choose your own password (at least 8 characters, with a letter and a digit). Nothing else works until you do.
 
 ![First sign-in](../screenshots/saas/13-first-login-password.png)
 
@@ -52,9 +52,17 @@ The dashboard shows the platform at a glance:
 - money collected and outstanding, renewals due;
 - recent activity.
 
-Your own password change is at the bottom of the dashboard.
-
 ![Dashboard](../screenshots/saas/01-root-dashboard.png)
+
+### Settings (your profile)
+
+Click **Settings** in the top menu, or your name and photo at the top right.
+
+- **Personal details**: photo (JPG, PNG or WEBP, up to 2 MB), full name, mobile and designation. Click **Save profile**. The email is the sign-in and is not changed here.
+- **Language**: the portal language (English, Hindi, Hinglish, Tamil) and the help assistant language (those four plus nine more Indian languages through the AI service). English is the default. Menus, Settings, Help and the tour switch at once; detailed screens stay in English for now.
+- **Sign-in & security**: change your own password (at least 8 characters, with a letter and a digit). Changing it signs you out on other devices.
+
+![Root settings](../screenshots/guide/root-11-settings.png)
 
 ## 4. Organisations
 
@@ -153,7 +161,7 @@ The **Billing** tab lists all subscription invoices of all organisations.
 
 ## 9. Help assistant and tour
 
-The **Help** button (bottom right) answers questions in English or Hinglish, for example "organisation ko active kaise kare", and can open the right screen for you (**Show me**). **Help → Tour** walks through the console. **Help → User guides (PDF)** downloads this guide, the organisation administrator guide, the company user guide and the test report.
+The **Help** button (bottom right) answers questions in the language you choose (English by default), for example "organisation ko active kaise kare", and can open the right screen for you (**Show me**). **Help → Tour** walks through the console. **Help → User guides (PDF)** downloads this guide, the organisation administrator guide, the company user guide and the test report.
 
 ![Root tour](../screenshots/help/root-05-tour-manage-an-organisation.png)
 
@@ -172,4 +180,4 @@ The **Help** button (bottom right) answers questions in English or Hinglish, for
 | Change prices or limits | Plans |
 | Set the mail server | Email |
 | See who did what | Audit |
-| Change my own password | Dashboard → password card |
+| Change my own password, photo or language | Settings |

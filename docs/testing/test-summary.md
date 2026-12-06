@@ -7,12 +7,15 @@ Every test below runs against the **real application** (production build: `next 
 | Multi-organisation SaaS: Root Admin, organisations, plans, billing, isolation, SMTP, Tally | `scripts/tests/saas-api.test.mjs` | **81/81 passed** (83/83 on the first run, which included the Root first-login password change) |
 | User rights: View / Add / Edit / Delete / Approve / Export / Import / Print / Manage settings, per role and per user | `scripts/tests/user-rights-api.test.mjs` | **24/24 passed** (re-run after every later phase) |
 | Employees and the Excel import center | `scripts/tests/employees-imports.test.mjs` | **115/115 passed** |
-| Help assistant (chatbot) answers for Root, organisation administrator and company user | `scripts/tests/help-assistant.test.mjs` | **31/31 passed** |
-| Every "Open / Show me" location exists on the real screen | `scripts/tests/help-locators.mjs` | **33/33 found** |
+| Help assistant (chatbot) answers for Root, organisation administrator and company user, in English, Hinglish, Hindi, Tamil and AI languages | `scripts/tests/help-assistant.test.mjs` | **38/38 passed** |
+| Every "Open / Show me" location exists on the real screen | `scripts/tests/help-locators.mjs` | **35/35 found** |
 | Guided tours: every step highlights its target | `scripts/tests/help-screens.cjs` | **25/25 steps** |
 | PDF user guides: who may download which guide | `scripts/tests/help-guides.test.mjs` | **18/18 passed** |
+| My profile: details, photo upload and checks, portal and help language | `scripts/tests/account-profile.test.mjs` | **23/23 passed** |
+| Hindi and Tamil help: every article, menu and tour step translated | `scripts/tests/help-translations.test.mts` | **164/164 passed** |
+| Settings, profile and language screens (Root dashboard has no password card; Hindi and Tamil portal) | `scripts/tests/settings-screens.cjs` | **all screens captured, no problems** |
 
-**Total: 327 automated checks, all passing.**
+**Total: 523 automated checks, all passing.**
 
 ## What the tests prove
 
@@ -21,11 +24,14 @@ Every test below runs against the **real application** (production build: `next 
 - **Security:** sessions are required (401 without one); temporary passwords must be changed first; sign-in is rate-limited; email passwords and Aadhaar / bank numbers are encrypted and never returned in full without the right.
 - **Data checks:** imports check every row (formats, GSTIN checksum, duplicates, references, plan limits, rights) before anything is saved, and "All or nothing" really rolls back.
 - **Guidance:** the help assistant answers each kind of user correctly, and every screen it points to exists.
+- **Languages:** English is the default; a chosen portal and help language is remembered per login; questions typed in Hindi or Tamil script find the right topic; languages that need the AI service fall back to English with a notice.
+- **Profile:** only image files (checked by content, not only by name) up to 2 MB are accepted as photos; a person sees only their own photo; an organisation user cannot rename themselves; no password or token appears in profile responses.
 
 ## Not covered
 
 - A real Tally installation and a real mailbox (simulated servers were used).
-- The optional AI-phrased help answers (no AI key in the test environment; the guide answer is used instead).
+- The optional AI-phrased help answers and the AI-only languages (Telugu, Kannada, …): no AI key in the test environment, so the English guide answer with a notice was checked instead.
+- Inner screens (tables and forms) are not translated yet; only the menus, header, Settings, help panel and tours are.
 - Load and performance testing.
 
 ## How to run the tests again

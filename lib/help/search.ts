@@ -37,6 +37,46 @@ const SYNONYMS: Record<string, string> = {
   vibhag: 'department', departments: 'department', designations: 'designation',
 }
 
+// Hindi (Devanagari) and Tamil word stems → canonical English term. A word matches
+// when it starts with the stem, so endings (plural, case, verb forms) still match.
+const NATIVE_STEMS: Array<[string, string]> = ([
+  // Hindi
+  ['उपयोगकर्ता', 'user'], ['यूज़र', 'user'], ['यूजर', 'user'], ['सदस्य', 'user'],
+  ['सक्रिय', 'activate'], ['चालू', 'activate'], ['निलंबित', 'suspend'], ['ब्लॉक', 'suspend'],
+  ['अधिकार', 'rights'], ['अनुमति', 'rights'], ['राइट', 'rights'],
+  ['पासवर्ड', 'password'], ['सेटिंग', 'settings'], ['प्रोफ़ाइल', 'profile'], ['प्रोफाइल', 'profile'],
+  ['फ़ोटो', 'photo'], ['फोटो', 'photo'], ['तस्वीर', 'photo'], ['भाषा', 'language'],
+  ['कर्मचारी', 'employee'], ['कंपनी', 'company'], ['कंपनियाँ', 'company'], ['संगठन', 'organisation'],
+  ['इम्पोर्ट', 'import'], ['आयात', 'import'], ['एक्सपोर्ट', 'export'], ['निर्यात', 'export'], ['प्रिंट', 'print'],
+  ['टैली', 'tally'], ['रोल', 'role'], ['भूमिका', 'role'],
+  ['नया', 'create'], ['नई', 'create'], ['नए', 'create'], ['बनाए', 'create'], ['बनाएँ', 'create'], ['बनाना', 'create'], ['जोड़', 'create'], ['जोड', 'create'],
+  ['बदल', 'change'], ['हटा', 'delete'], ['कहाँ', 'where'], ['कहां', 'where'], ['कैसे', 'how'], ['कौन', 'which'],
+  ['मेनू', 'menu'], ['प्लान', 'plan'], ['बिल', 'invoice'], ['भुगतान', 'payment'], ['ईमेल', 'email'], ['मेल', 'email'],
+  ['ऑडिट', 'audit'], ['गाइड', 'guide'], ['रिपोर्ट', 'report'], ['विभाग', 'department'], ['पदनाम', 'designation'],
+  ['रीसेट', 'reset'], ['भूल', 'forgot'], ['बटन', 'button'], ['दिख', 'missing'], ['सीमा', 'limit'],
+  ['वेतन', 'salary'], ['आधार', 'aadhaar'], ['दस्तावेज़', 'document'], ['दस्तावेज', 'document'], ['डैशबोर्ड', 'dashboard'], ['सपोर्ट', 'support'],
+  ['समाप्ति', 'expiry'], ['सब्सक्रिप्शन', 'subscription'], ['एडमिन', 'admin'],
+  // Tamil
+  ['பயனர்', 'user'], ['செயல்படுத்த', 'activate'], ['இடைநிறுத்த', 'suspend'], ['உரிமை', 'rights'],
+  ['கடவுச்சொல்', 'password'], ['அமைப்பு', 'settings'], ['சுயவிவர', 'profile'], ['புகைப்பட', 'photo'], ['மொழி', 'language'],
+  ['ஊழியர்', 'employee'], ['நிறுவன', 'organisation'], ['இறக்குமதி', 'import'], ['ஏற்றுமதி', 'export'], ['அச்சி', 'print'],
+  ['டேலி', 'tally'], ['பங்கு', 'role'], ['புதிய', 'create'], ['உருவாக்', 'create'], ['சேர்', 'create'],
+  ['மாற்', 'change'], ['நீக்', 'delete'], ['எங்கே', 'where'], ['எப்படி', 'how'], ['எந்த', 'which'],
+  ['மெனு', 'menu'], ['திட்ட', 'plan'], ['விலைப்பட்டியல்', 'invoice'], ['கட்டண', 'payment'], ['மின்னஞ்சல்', 'email'],
+  ['தணிக்கை', 'audit'], ['வழிகாட்டி', 'guide'], ['அறிக்கை', 'report'], ['துறை', 'department'], ['பதவி', 'designation'],
+  ['மீட்டமை', 'reset'], ['மறந்', 'forgot'], ['பொத்தான்', 'button'], ['தெரியவில்லை', 'missing'], ['வரம்பு', 'limit'],
+  ['சம்பள', 'salary'], ['ஆதார்', 'aadhaar'], ['ஆவண', 'document'], ['டாஷ்போர்டு', 'dashboard'], ['ஆதரவு', 'support'],
+  ['காலாவதி', 'expiry'], ['சந்தா', 'subscription'], ['நிர்வாகி', 'admin'],
+] as Array<[string, string]>)
+  // A Tamil stem ending in a virama (்) also matches the word with a vowel ending (பயனர் / பயனரை).
+  .map(([stem, canonical]) => [stem.replace(/\u0BCD$/, ''), canonical] as [string, string])
+  .sort((a, b) => b[0].length - a[0].length)
+
+function nativeTerm(word: string): string | null {
+  for (const [stem, canonical] of NATIVE_STEMS) if (word.startsWith(stem)) return canonical
+  return null
+}
+
 // Words that carry no meaning for search (English + Hinglish).
 const STOP = new Set(('a an the is are am to of in on for and or i me my we our you your it this that how what where which can do does did ' +
   'mai main mein mujhe mera meri mere hum hame hamen hai hain ho hota hoti ko ka ki ke se par pe me ye y yeh wo woh ' +
@@ -52,10 +92,12 @@ export function detectLanguage(text: string): 'hi' | 'hinglish' | 'en' {
 }
 
 export function terms(text: string): string[] {
-  const words = text.toLowerCase().replace(/organization/g, 'organisation').split(/[^a-z0-9&]+/).filter(Boolean)
+  const words = text.toLowerCase().replace(/organization/g, 'organisation').split(/[^\p{L}\p{M}\p{N}&]+/u).filter(Boolean)
   const out: string[] = []
   for (const w of words) {
-    const canonical = SYNONYMS[w] ?? w
+    const native = /[^a-z0-9&]/.test(w) ? nativeTerm(w) : null
+    if (/[^a-z0-9&]/.test(w) && !native) continue
+    const canonical = native ?? SYNONYMS[w] ?? w
     if (STOP.has(canonical) && !['how', 'where', 'which'].includes(canonical)) continue
     out.push(canonical.length > 4 && canonical.endsWith('s') && !canonical.endsWith('ss') ? canonical.slice(0, -1) : canonical)
   }

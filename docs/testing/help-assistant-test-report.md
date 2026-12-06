@@ -5,9 +5,10 @@ Date: 2026-12-06 · Production build (`next build` + `next start`) · real sign-
 | Check | Result |
 |---|---|
 | API: questions for root / organisation admin / company user, Hinglish + English, rights notes, "who does it", unknown question, 401/400/429 (`help-assistant.test.mjs`) | **31/31** |
-| Every article's "Open / Show me" location exists on the real screen (`help-locators.mjs`) | **31/31** |
+| Every article's "Open / Show me" location exists on the real screen (`help-locators.mjs`) | **33/33** (re-run after the PDF guides were added) |
+| PDF user guides: who may list and download which guide, real PDF files, help answers (`help-guides.test.mjs`) | **18/18** |
 | Every tour step highlights its target — root 10 steps, organisation admin 9, company user 6 (`help-screens.cjs`) | **25/25 steps** |
-| User rights regression (`user-rights-api.test.mjs`) | 24/24 |
+| User rights regression (`user-rights-api.test.mjs`) | 24/24 (re-run after the PDF guides were added) |
 
 Found and fixed while testing: the "add user" article named the dialog title instead of the real "Add user" button; the Tally article now opens the Tally tab first; a company user asking an administrator-only task no longer gets buttons for unrelated screens.
 
@@ -48,3 +49,28 @@ Not covered: the AI-phrased answer path (no AI Gateway key in the test environme
 | HA-29 | Unknown question: honest "not found" with a hint (no invented answer) | not found | I could not find that in the guide. Try naming the feature o | PASS |
 | HA-30 | Without an AI key the answer comes from the guide | guide | guide | PASS |
 | HA-31 | More than 30 questions a minute → 429 | 429 | 429 | PASS |
+
+## PDF user guides (Help → Guides)
+
+Run against the production build with the same three sign-ins. The screenshot run (`guide-screens.cjs`) also clicked **Help → Guides → Download** in the browser and checked that the file is a PDF; the company user saw only the company user guide.
+
+| ID | Scenario | Expected | Actual | Result |
+|---|---|---|---|---|
+| HG-01 | Root, organisation administrator and company user sign in | 200/200/200 | 200/200/200 | PASS |
+| HG-02 | No session: list refused | 401 | 401 | PASS |
+| HG-03 | No session: download refused | 401 | 401 | PASS |
+| HG-04 | Root sees all four PDFs | root-admin,organisation-admin,company-user,test-report | root-admin,organisation-admin,company-user,test-report | PASS |
+| HG-05 | Every listed PDF is published on the server (size shown) | all sizes | 1889,2787,1284,284 | PASS |
+| HG-06 | Organisation administrator sees their guide and the company user guide | organisation-admin,company-user | organisation-admin,company-user | PASS |
+| HG-07 | Company user sees only the company user guide | company-user | company-user | PASS |
+| HG-08 | Download root-admin (Root) → real PDF as attachment | 200 application/pdf %PDF | 200 application/pdf %PDF 1889 KB | PASS |
+| HG-09 | Download test-report (Root) → real PDF as attachment | 200 application/pdf %PDF | 200 application/pdf %PDF 284 KB | PASS |
+| HG-10 | Download organisation-admin (organisation admin) → real PDF as attachment | 200 application/pdf %PDF | 200 application/pdf %PDF 2787 KB | PASS |
+| HG-11 | Download company-user (organisation admin) → real PDF as attachment | 200 application/pdf %PDF | 200 application/pdf %PDF 1284 KB | PASS |
+| HG-12 | Download company-user (company user) → real PDF as attachment | 200 application/pdf %PDF | 200 application/pdf %PDF 1284 KB | PASS |
+| HG-13 | Company user cannot download the Root guide | 403 | 403 | PASS |
+| HG-14 | Company user cannot download the organisation administrator guide | 403 | 403 | PASS |
+| HG-15 | Organisation administrator cannot download the test report | 403 | 403 | PASS |
+| HG-16 | A file name instead of a guide key is refused (no path access) | 403 | 403 | PASS |
+| HG-17 | Help assistant: "user guide pdf kahan hai" (organisation admin) | org-guides | org-guides | PASS |
+| HG-18 | Help assistant: "test report download" (Root) | root-guides | root-guides | PASS |

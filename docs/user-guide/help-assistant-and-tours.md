@@ -68,7 +68,25 @@ The tour opens each menu in turn and highlights it with a short explanation.
 ![Root tour](../screenshots/help/root-05-tour-manage-an-organisation.png)
 ![Organisation tour](../screenshots/help/org-07-tour-user-rights.png)
 
-## 3. Using AI (optional)
+## 3. PDF user guides
+
+Click **Help → Guides** to download the user guides as PDF, with screenshots. Each person sees only the guides meant for them:
+
+| Signed in as | Guides offered |
+|---|---|
+| Root Administrator | Root Administrator guide, organisation administrator guide, company user guide, test report |
+| Organisation administrator | Organisation administrator guide, company user guide (to give to their users) |
+| Company user | Company user guide |
+
+![Guides](../screenshots/guide/org-12-help-guides.png)
+
+The PDFs are in `docs/pdf/`. They are built from the Markdown files `docs/user-guide/guide-*.md` and `docs/testing/*.md`. After changing those files, rebuild the PDFs with:
+
+```
+node scripts/docs/build-pdfs.mjs
+```
+
+## 4. Using AI (optional)
 
 The assistant works **without any AI service**. Its answers come from the built-in portal guide (`lib/help/content.ts`), which was written from the real screens.
 
@@ -91,7 +109,7 @@ Each answer shows its source at the bottom: "From the portal guide" or "AI answe
 - Each person can ask up to 30 questions a minute.
 - Questions are not stored.
 
-## 4. Updating the guide
+## 5. Updating the guide
 
 When a screen changes, edit `lib/help/content.ts`. It holds:
 - the articles, with steps and the location of each on screen;

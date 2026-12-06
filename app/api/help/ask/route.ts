@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server'
 import { generateText } from 'ai'
-import { auth } from '@/lib/auth'
 import { withTenant } from '@/lib/db/tenant-context'
-import { hasRight, isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
-import { resolveTenant } from '@/lib/saas/tenant'
+import { helpViewer, type HelpViewer } from '@/lib/help/viewer'
 import { ORG_MENUS, ROOT_MENUS, type Audience, type HelpArticle } from '@/lib/help/content'
 import { detectLanguage, searchArticles, searchMenus } from '@/lib/help/search'
 
@@ -23,20 +21,7 @@ function limited(id: string) {
   return list.length > 30
 }
 
-type Who = { id: string; audience: Audience; can: (surface: string, action: string) => boolean }
-
-async function who(request: Request): Promise<Who | NextResponse> {
-  const session = await auth.api.getSession({ headers: request.headers })
-  if (!session?.user) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
-  const tenant = await resolveTenant(session.user.id, request.headers)
-  if (!tenant || tenant.user.mustChangePassword) return NextResponse.json({ error: 'Change your temporary password first.' }, { status: 403 })
-  if (tenant.kind === 'root') return { id: session.user.id, audience: 'root', can: () => true }
-  if (tenant.kind === 'blocked') return NextResponse.json({ error: tenant.message }, { status: tenant.status })
-  const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ error: 'This account is not active.' }, { status: 403 })
-  const admin = isInitialAdmin(user)
-  return { id: session.user.id, audience: admin ? 'org-admin' : 'user', can: (surface, action) => admin || hasRight(user, surface, action as never) }
-}
+type Who = HelpViewer
 
 function present(article: HelpArticle, viewer: Who, language: string) {
   const missing = article.right && !viewer.can(article.right.surface, article.right.action)
@@ -78,7 +63,7 @@ function whoDoesIt(hi: boolean, t: HelpArticle, audience: Audience): string {
 }
 
 async function handlePOST(request: Request) {
-  const viewer = await who(request)
+  const viewer = await helpViewer(request)
   if (viewer instanceof NextResponse) return viewer
   if (limited(viewer.id)) return NextResponse.json({ error: 'Too many questions in a minute. Please wait a moment.' }, { status: 429 })
   const body = await request.json().catch(() => null)

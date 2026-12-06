@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Compass, Eye, LifeBuoy, Send, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Compass, Download, Eye, FileText, LifeBuoy, Send, Sparkles, X } from 'lucide-react'
 import { SUGGESTIONS, TOURS, type Audience, type Locator, type TourStep } from '@/lib/help/content'
 
 /**
@@ -134,6 +134,7 @@ export function HelpAssistant({ audience, userKey }: { audience: Audience; userK
   const [busy, setBusy] = useState(false)
   const [tour, setTour] = useState<{ title: string; steps: TourStep[] } | null>(null)
   const [offer, setOffer] = useState(false)
+  const [guidesOpen, setGuidesOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const tourKey = `vc-tour-done:${audience}:${userKey}`
   const fullTour = TOURS.find((t) => t.audience === audience) ?? TOURS[0]
@@ -196,8 +197,12 @@ export function HelpAssistant({ audience, userKey }: { audience: Audience; userK
         <section data-help-ui role="dialog" aria-label="Help assistant" className="fixed bottom-20 right-5 z-[70] flex h-[min(620px,calc(100vh-110px))] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
           <header className="flex items-center justify-between gap-2 bg-[#08233f] px-4 py-3 text-white">
             <div><div className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="size-4 text-cyan-300" />Help assistant</div><div className="text-[11px] text-cyan-100/80">Ask in English or Hinglish · {audience === 'root' ? 'Root Admin' : audience === 'org-admin' ? 'Organisation admin' : 'Your portal'}</div></div>
-            <button onClick={startTour} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"><Compass className="size-3.5" />Tour</button>
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => setGuidesOpen(!guidesOpen)} aria-pressed={guidesOpen} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"><FileText className="size-3.5" />Guides</button>
+              <button onClick={startTour} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold hover:bg-white/20"><Compass className="size-3.5" />Tour</button>
+            </div>
           </header>
+          {guidesOpen ? <GuideList audience={audience} onBack={() => setGuidesOpen(false)} /> : <>
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
             {messages.length === 0 && (
               <div className="space-y-3">
@@ -216,9 +221,46 @@ export function HelpAssistant({ audience, userKey }: { audience: Audience; userK
             <input aria-label="Ask a question" value={input} onChange={(e) => setInput(e.target.value)} maxLength={500} placeholder="e.g. user ko rights kaise de?" className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100" />
             <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="inline-flex size-10 items-center justify-center rounded-xl bg-primary text-white disabled:opacity-40"><Send className="size-4" /></button>
           </form>
+          </>}
         </section>
       )}
     </>
+  )
+}
+
+type Guide = { key: string; title: string; description: string; fileName: string; sizeKb: number | null }
+
+/** The PDF user guides this person may download (server decides by who is signed in). */
+function GuideList({ audience, onBack }: { audience: Audience; onBack: () => void }) {
+  const [guides, setGuides] = useState<Guide[] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    fetch('/api/help/guides', { cache: 'no-store' })
+      .then(async (r) => { const data = await r.json().catch(() => ({})); if (!live) return; if (r.ok) setGuides(data.guides ?? []); else setError(data.error ?? `Server answered ${r.status}.`) })
+      .catch(() => live && setError('Network problem. Please try again.'))
+    return () => { live = false }
+  }, [])
+  return (
+    <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
+      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-800 hover:underline"><ArrowLeft className="size-3.5" />Back to questions</button>
+      <div className="rounded-xl bg-white p-3 text-[13px] leading-5 text-slate-600 shadow-sm">
+        User guides (PDF) with screenshots, step by step.{audience === 'org-admin' ? ' Give the company user guide to your users.' : ''}
+      </div>
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
+      {!guides && !error && <div className="w-24 animate-pulse rounded-xl bg-white px-3 py-2 text-xs text-slate-400 shadow-sm">Loading…</div>}
+      {guides?.map((g) => (
+        <div key={g.key} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <FileText className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-[#102d4b]">{g.title}</div>
+            <div className="mt-0.5 text-xs text-slate-500">{g.description}</div>
+            <div className="mt-0.5 text-[11px] text-slate-400">{g.sizeKb == null ? 'Not published on this server yet' : `PDF · ${g.sizeKb >= 1024 ? `${(g.sizeKb / 1024).toFixed(1)} MB` : `${g.sizeKb} KB`}`}</div>
+          </div>
+          {g.sizeKb != null && <a href={`/api/help/guides?key=${encodeURIComponent(g.key)}`} download={g.fileName} aria-label={`Download ${g.title}`} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#08233f] px-3 text-xs font-semibold text-white hover:bg-[#123858]"><Download className="size-3.5" />Download</a>}
+        </div>
+      ))}
+    </div>
   )
 }
 

@@ -1,0 +1,33 @@
+# Summary of all tests
+
+Every test below runs against the **real application** (production build: `next build` + `next start`) and a **real PostgreSQL 16** database, over real HTTP sign-ins. Nothing is mocked inside the application. The only simulated parts are an SMTP mail sink and a Tally server, because no real mail server or Tally installation was available (see the next chapter).
+
+| Area | Test script | Result |
+|---|---|---|
+| Multi-organisation SaaS: Root Admin, organisations, plans, billing, isolation, SMTP, Tally | `scripts/tests/saas-api.test.mjs` | **81/81 passed** (83/83 on the first run, which included the Root first-login password change) |
+| User rights: View / Add / Edit / Delete / Approve / Export / Import / Print / Manage settings, per role and per user | `scripts/tests/user-rights-api.test.mjs` | **24/24 passed** (re-run after every later phase) |
+| Employees and the Excel import center | `scripts/tests/employees-imports.test.mjs` | **115/115 passed** |
+| Help assistant (chatbot) answers for Root, organisation administrator and company user | `scripts/tests/help-assistant.test.mjs` | **31/31 passed** |
+| Every "Open / Show me" location exists on the real screen | `scripts/tests/help-locators.mjs` | **33/33 found** |
+| Guided tours: every step highlights its target | `scripts/tests/help-screens.cjs` | **25/25 steps** |
+| PDF user guides: who may download which guide | `scripts/tests/help-guides.test.mjs` | **18/18 passed** |
+
+**Total: 327 automated checks, all passing.**
+
+## What the tests prove
+
+- **Isolation:** a user of one organisation cannot read or change another organisation's data; each organisation has its own database.
+- **Rights are enforced by the server**, not only by hiding buttons: a user without Delete gets HTTP 403 even when calling the API directly.
+- **Security:** sessions are required (401 without one); temporary passwords must be changed first; sign-in is rate-limited; email passwords and Aadhaar / bank numbers are encrypted and never returned in full without the right.
+- **Data checks:** imports check every row (formats, GSTIN checksum, duplicates, references, plan limits, rights) before anything is saved, and "All or nothing" really rolls back.
+- **Guidance:** the help assistant answers each kind of user correctly, and every screen it points to exists.
+
+## Not covered
+
+- A real Tally installation and a real mailbox (simulated servers were used).
+- The optional AI-phrased help answers (no AI key in the test environment; the guide answer is used instead).
+- Load and performance testing.
+
+## How to run the tests again
+
+Start the application (`pnpm build && pnpm start`), then run each script with the sign-in details in environment variables, as described at the top of each script. Each script prints PASS / FAIL per check and exits with an error if anything fails.

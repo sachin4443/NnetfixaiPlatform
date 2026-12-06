@@ -1,26 +1,26 @@
 import 'server-only'
-import { embedMany } from 'ai'
+import { embedValues, embeddingModelId, embeddingsAvailable } from '@/lib/ai/provider'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 
 /**
  * RAG knowledge base helpers. Meaning (vector) search needs an embedding
- * service (AI Gateway key or Vercel OIDC token); without one, or when it
+ * service (AI Gateway, or a private model server — lib/ai/provider); without one, or when it
  * fails, passages are found with Postgres full-text search instead, so the
  * knowledge base works on any server.
  */
-export const EMBEDDING_MODEL = 'openai/text-embedding-3-small'
+/** Model the stored vectors come from (gateway or private; see lib/ai/provider). */
+export const currentEmbeddingModel = embeddingModelId
 
 export function embeddingsConfigured() {
-  return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) && process.env.RAG_EMBEDDINGS !== 'off'
+  return embeddingsAvailable()
 }
 
 /** Embeddings for the texts, or null when no service is set up or it failed. */
 export async function tryEmbed(values: string[]): Promise<number[][] | null> {
   if (!embeddingsConfigured() || !values.length) return null
   try {
-    const { embeddings } = await embedMany({ model: EMBEDDING_MODEL, values })
-    return embeddings
+    return await embedValues(values)
   } catch (error) {
     console.error('RAG embeddings unavailable, using keyword search:', (error as Error).message)
     return null

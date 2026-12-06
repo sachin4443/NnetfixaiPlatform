@@ -106,6 +106,7 @@ export const MENU_TEXT: Record<string, Entry> = {
   Organisations: { hi: 'संगठन', ta: 'நிறுவனங்கள்' },
   Plans: { hi: 'प्लान', ta: 'திட்டங்கள்' },
   Billing: { hi: 'बिलिंग', ta: 'கட்டணம்' },
+  'System health': { hi: 'सिस्टम हेल्थ', ta: 'கணினி நிலை' },
   Email: { hi: 'ईमेल', ta: 'மின்னஞ்சல்' },
   Audit: { hi: 'ऑडिट', ta: 'தணிக்கை' },
 }

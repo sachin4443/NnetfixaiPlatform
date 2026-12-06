@@ -17,6 +17,7 @@
     "db:modules": "node scripts/db-modules.mjs"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.100",
     "@base-ui/react": "^1.5.0",
     "@radix-ui/react-tabs": "^1.2.1",
     "@tesseract.js-data/eng": "^1.0.0",

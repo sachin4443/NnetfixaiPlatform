@@ -47,7 +47,7 @@ export const GST_MENUS: GstMenu[] = [
     label: 'Legal Knowledge Library',
     view: 'Legal Knowledge Library',
     description: 'Acts, rules, notifications, circulars and judgments with versions, effective dates and relationships.',
-    submenus: ['Legal documents', 'Document versions', 'Provisions', 'Amendments', 'Legal relationships', 'Case law'],
+    submenus: ['Official law text', 'Legal documents', 'Document versions', 'Provisions', 'Amendments', 'Legal relationships', 'Case law'],
   },
   {
     id: '04',
@@ -82,7 +82,7 @@ export const GST_MENUS: GstMenu[] = [
     label: 'Returns & Reconciliation',
     view: 'Returns & Reconciliation',
     description: 'Return calendar, compliance tasks, GSTR-2B reconciliation from Excel and ITC analysis.',
-    submenus: ['Return calendar', 'Compliance tasks', 'GSTR-2B reconciliation', 'ITC analysis', 'Interest & late fee'],
+    submenus: ['Return calendar', 'Filing evidence', 'Compliance tasks', 'GSTR-2B reconciliation', 'ITC analysis', 'Interest & late fee'],
   },
   {
     id: '09',

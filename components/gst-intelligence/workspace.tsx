@@ -23,6 +23,8 @@ import { CertificationView } from './views/certification-view'
 import { McpView } from './views/mcp-view'
 import { AuditView } from './views/audit-view'
 import { ConfigView } from './views/config-view'
+import { LawTextView } from './views/lawtext-view'
+import { MonitorView } from './views/monitor-view'
 
 export function isGstIntelligenceView(view: string): boolean {
   return GST_MENU_VIEWS.includes(view)
@@ -56,13 +58,16 @@ const fetcher = (url: string) => fetch(url).then((response) => response.json().t
  * either the generic record grid or its purpose-built analytical view against
  * that same company and jurisdiction scope.
  */
-export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
+export function GstIntelligenceWorkspace({ view, initialSubmenu, onNavigate, onNotice }: {
   view: string
+  /** Submenu to open first (a notification link "Menu|Submenu"). */
+  initialSubmenu?: string
   onNavigate: (label: string) => void
   onNotice: (message: string) => void
 }) {
   const menu = menuByView(view)
-  const [submenu, setSubmenu] = useState<string>(menu.submenus[0] ?? '')
+  const firstSubmenu = initialSubmenu && menu.submenus.includes(initialSubmenu) ? initialSubmenu : menu.submenus[0] ?? ''
+  const [submenu, setSubmenu] = useState<string>(firstSubmenu)
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [jurisdictionCode, setJurisdictionCode] = useState<string | null>(null)
   const [bootstrapped, setBootstrapped] = useState(false)
@@ -86,8 +91,8 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
   }, [data, bootstrapped])
 
   useEffect(() => {
-    setSubmenu(menu.submenus[0] ?? '')
-  }, [menu])
+    setSubmenu(firstSubmenu)
+  }, [menu, firstSubmenu])
 
   const refresh = useCallback(() => { void mutate() }, [mutate])
   const target = useMemo(() => resolveTarget(menu.view, submenu), [menu.view, submenu])
@@ -200,6 +205,8 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
           case 'mcp': return <McpView {...viewProps} />
           case 'audit': return <AuditView {...viewProps} />
           case 'config': return <ConfigView {...viewProps} />
+          case 'lawtext': return <LawTextView {...viewProps} />
+          case 'monitor': return <MonitorView {...viewProps} />
           default: return null
         }
       })()}
@@ -231,7 +238,9 @@ export function GstIntelligenceWorkspace({ view, onNavigate, onNotice }: {
  * modules above the workspace, so every menu of the engine is one click away.
  */
 export function GstIntelligenceHub({ initialView, onNotice }: { initialView?: string; onNotice: (message: string) => void }) {
-  const [view, setView] = useState<string>(initialView && isGstIntelligenceView(initialView) ? initialView : GST_MENUS[1]!.view)
+  // initialView is a module ("Automatic Legal Updates") or a module and submenu ("Automatic Legal Updates|Update queue").
+  const [initialModule, initialSubmenu] = (initialView ?? '').split('|')
+  const [view, setView] = useState<string>(initialModule && isGstIntelligenceView(initialModule) ? initialModule : GST_MENUS[1]!.view)
   return (
     <div>
       <nav aria-label="GST Intelligence modules" className="sticky top-[72px] z-10 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur sm:px-7 lg:px-9">
@@ -249,7 +258,7 @@ export function GstIntelligenceHub({ initialView, onNotice }: { initialView?: st
           ))}
         </div>
       </nav>
-      <GstIntelligenceWorkspace view={view} onNavigate={(label) => { if (isGstIntelligenceView(label)) setView(label) }} onNotice={onNotice} />
+      <GstIntelligenceWorkspace view={view} initialSubmenu={view === initialModule ? initialSubmenu : undefined} onNavigate={(label) => { if (isGstIntelligenceView(label)) setView(label) }} onNotice={onNotice} />
     </div>
   )
 }

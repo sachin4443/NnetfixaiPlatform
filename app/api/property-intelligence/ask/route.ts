@@ -1,5 +1,6 @@
 import { apiAuthError } from '@/lib/require-api-user'
 import { generateText } from 'ai'
+import { chatModel, chatModelLabel } from '@/lib/ai/provider'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
@@ -152,7 +153,7 @@ async function handlePOST(request: NextRequest) {
 
   try {
     const { text: answer } = await generateText({
-      model: MODEL,
+      model: chatModel(MODEL),
       instructions: INSTRUCTIONS,
       prompt: `EVIDENCE PACK\n${pack.sections.join('\n\n')}\n\nQUESTION\n${question}\n\nDISCLAIMER (append verbatim at the end)\n${DISCLAIMER}`,
     })
@@ -160,7 +161,7 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({
       answer,
       disclaimer: DISCLAIMER,
-      model: MODEL,
+      model: chatModelLabel(MODEL),
       evidenceSections: pack.facts,
       propertyId,
     })

@@ -1,4 +1,5 @@
 import { generateObject, generateText } from 'ai'
+import { chatModel } from '@/lib/ai/provider'
 import { z } from 'zod'
 import {
   CONFIDENTIALITY_LEVELS, DEFAULT_AI_MODEL, DEPARTMENTS, EMAIL_CATEGORIES, INTENTS,
@@ -145,7 +146,7 @@ export async function analyzeEmail(input: AnalysisInput): Promise<AiAnalysis | n
   const model = input.model || DEFAULT_AI_MODEL
   try {
     const result = await generateObject({
-      model,
+      model: chatModel(model),
       schema: analysisSchema,
       system: ANALYSIS_SYSTEM,
       prompt: buildPrompt(input),
@@ -256,7 +257,7 @@ ${truncateForModel(context.originalBody, 8000)}
 Write the draft reply now.`
 
   try {
-    const result = await generateText({ model, system: REPLY_SYSTEM, prompt })
+    const result = await generateText({ model: chatModel(model), system: REPLY_SYSTEM, prompt })
     const text = result.text.trim()
     return text ? { text, model } : null
   } catch (error) {
@@ -282,7 +283,7 @@ export async function editDraft(input: { draft: string; action: ReplyEditAction;
   const model = input.model || DEFAULT_AI_MODEL
   try {
     const result = await generateText({
-      model,
+      model: chatModel(model),
       system: `${REPLY_SYSTEM}\n\nYou are editing an existing draft. Apply exactly the requested transformation and change nothing else.`,
       prompt: `TRANSFORMATION: ${EDIT_INSTRUCTIONS[input.action]}
 ${input.instruction ? `USER INSTRUCTION: ${input.instruction}` : ''}
@@ -324,7 +325,7 @@ export async function planSearch(input: { question: string; today: string; model
   const model = input.model || DEFAULT_AI_MODEL
   try {
     const result = await generateObject({
-      model,
+      model: chatModel(model),
       schema: searchPlanSchema,
       system: `You convert a natural-language question about a corporate mailbox into structured search filters.
 Today's date is ${input.today}. Resolve relative periods ("last month", "last six months", "next seven days") into ISO-8601 dates anchored to today.
@@ -349,7 +350,7 @@ export async function answerFromEmails(input: {
   if (!input.hits.length) return { answer: 'No emails in your authorized scope matched this question.', citations: [], model }
   try {
     const result = await generateText({
-      model,
+      model: chatModel(model),
       system: `You answer questions about a corporate mailbox using ONLY the supplied email excerpts.
 Rules:
 - Cite every claim with the source marker given for that excerpt, for example [S1].

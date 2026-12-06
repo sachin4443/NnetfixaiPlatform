@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, CreditCard, FileClock, LayoutDashboard, Mail, Package, Plus, RefreshCw, Settings2, X } from 'lucide-react'
+import { Activity, Building2, CreditCard, FileClock, LayoutDashboard, Mail, Package, Plus, RefreshCw, Settings2, X } from 'lucide-react'
 import { SignOutButton } from '@/components/sign-out-button'
 import { useAccount } from '@/components/account/account-provider'
 import { MyAvatar } from '@/components/account/avatar'
@@ -9,10 +9,11 @@ import { MyProfilePage } from '@/components/account/my-profile'
 import { HelpAssistant } from '@/components/help/help-assistant'
 import { exportRows } from './export'
 import { SmtpForm } from './smtp-form'
+import { SystemHealth } from './system-health'
 import { api, Badge, Button, Card, Field, fmtDate, fmtMoney, inputClass, Message, Table, Td } from './ui'
 
-type Tab = 'Dashboard' | 'Organisations' | 'Plans' | 'Billing' | 'Email' | 'Audit' | 'Settings'
-const TABS: Array<[Tab, typeof LayoutDashboard]> = [['Dashboard', LayoutDashboard], ['Organisations', Building2], ['Plans', Package], ['Billing', CreditCard], ['Email', Mail], ['Audit', FileClock], ['Settings', Settings2]]
+type Tab = 'Dashboard' | 'Organisations' | 'Plans' | 'Billing' | 'Email' | 'System health' | 'Audit' | 'Settings'
+const TABS: Array<[Tab, typeof LayoutDashboard]> = [['Dashboard', LayoutDashboard], ['Organisations', Building2], ['Plans', Package], ['Billing', CreditCard], ['Email', Mail], ['System health', Activity], ['Audit', FileClock], ['Settings', Settings2]]
 
 type Plan = { id: string; code: string; name: string; description: string; isFree: boolean; priceMonthly: number; priceYearly: number; taxPercent: number; trialDays: number; maxCompanies: number | null; maxUsers: number | null; storageMb: number | null; isActive: boolean; sortOrder: number; organizations: number }
 type OrgRow = { id: string; orgNumber: number; code: string; name: string; gstin: string | null; email: string | null; city: string | null; state: string | null; status: string; provisioningStatus: string; provisioningError: string | null; planCode: string | null; planName: string | null; isFree: boolean; billingCycle: string; subscriptionStart: string | null; subscriptionExpiry: string | null; activeUsers: number; maxUsers: number | null; adminEmail: string | null; createdAt: string }
@@ -45,6 +46,7 @@ export function RootConsole({ user }: { user: { name: string; email: string } })
         {tab === 'Plans' && <Plans plans={plans} reload={loadPlans} />}
         {tab === 'Billing' && <Billing />}
         {tab === 'Email' && <SmtpForm endpoint="/api/root/smtp" title="Platform email server (default for every organisation)" note="Used for platform mails and by every organisation that has not saved its own SMTP server." />}
+        {tab === 'System health' && <SystemHealth />}
         {tab === 'Audit' && <Audit />}
         {tab === 'Settings' && <MyProfilePage />}
       </main>

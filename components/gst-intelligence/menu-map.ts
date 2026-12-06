@@ -13,7 +13,7 @@ import { ENTITIES, type EntitySpec } from '@/lib/gst-intelligence/registry'
 export type SpecialView =
   | 'command' | 'engine' | 'historical' | 'jurisdiction' | 'research'
   | 'calculator' | 'returns' | 'notice' | 'appeal' | 'updates'
-  | 'certification' | 'mcp' | 'audit' | 'config'
+  | 'certification' | 'mcp' | 'audit' | 'config' | 'lawtext' | 'monitor'
 
 export type MenuTarget =
   | { kind: 'entity'; entities: EntitySpec[] }
@@ -33,6 +33,11 @@ const SPECIAL: Record<string, SpecialView> = {
   'National Engine|Engine overview': 'engine',
   'National Engine|Statutory families': 'engine',
   'National Engine|Authority hierarchy': 'engine',
+  'National Engine|Source health': 'monitor',
+
+  // 03 Legal Knowledge Library — official statute text and judgment upload.
+  'Legal Knowledge Library|Official law text': 'lawtext',
+  'Legal Knowledge Library|Case law': 'lawtext',
 
   // 04 Historical Taxation — the timeline engine plus the legacy registers.
   'Historical Taxation|Historical timeline': 'historical',
@@ -52,6 +57,7 @@ const SPECIAL: Record<string, SpecialView> = {
 
   // 08 Returns & Reconciliation
   'Returns & Reconciliation|Return calendar': 'returns',
+  'Returns & Reconciliation|Filing evidence': 'returns',
   'Returns & Reconciliation|GSTR-2B reconciliation': 'returns',
   'Returns & Reconciliation|ITC analysis': 'returns',
   'Returns & Reconciliation|Interest & late fee': 'calculator',
@@ -68,6 +74,7 @@ const SPECIAL: Record<string, SpecialView> = {
 
   // 11 Automatic Legal Updates
   'Automatic Legal Updates|Update queue': 'updates',
+  'Automatic Legal Updates|Monitored sources': 'monitor',
   'Automatic Legal Updates|Change detection': 'updates',
   'Automatic Legal Updates|Publication states': 'updates',
   'Automatic Legal Updates|Impact analysis': 'updates',

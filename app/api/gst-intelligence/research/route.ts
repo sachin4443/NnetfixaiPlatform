@@ -17,7 +17,7 @@ import {
 import { RESEARCH_ANSWER_PARTS } from '@/lib/gst-intelligence/constants'
 import { withTenant } from '@/lib/db/tenant-context'
 import { buildResearchDraft } from '@/lib/gst-intelligence/workflows'
-import { embeddingsConfigured as aiConfigured } from '@/lib/rag'
+import { chatAvailable as aiConfigured, chatModel, chatModelLabel } from '@/lib/ai/provider'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -215,12 +215,12 @@ async function handlePOST(request: NextRequest) {
   if (aiConfigured()) {
     try {
       const { text } = await generateText({
-        model: MODEL,
+        model: chatModel(MODEL),
         instructions: INSTRUCTIONS,
         prompt: `SCOPE\nCompany: ${context.companyId ?? 'all companies in the workspace'}\nJurisdiction: ${context.jurisdictionCode ?? 'all jurisdictions'}\nLaw resolved as of: ${asOfDate}\n\nEVIDENCE PACK (${evidenceLines} lines, produced by deterministic engines over the caller's own records)\n${evidence}\n\nQUESTION\n${question}\n\nDISCLAIMER (append verbatim at the end)\n${DISCLAIMER}`,
       })
       modelAnswer = text
-      modelId = MODEL
+      modelId = chatModelLabel(MODEL)
     } catch (error) {
       engineErrors.push(`Language model unavailable, answer built from the engines: ${error instanceof Error ? error.message.slice(0, 120) : 'error'}`)
     }

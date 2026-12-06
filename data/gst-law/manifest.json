@@ -1,0 +1,62 @@
+{
+  "cgst-act-enacted": {
+    "file": "cgst-act-enacted.txt.gz",
+    "url": "https://cbic-gst.gov.in/hindi/CGST-bill-e.html",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "6df796ca8d690225e62d7049df9006703d23be9641486d9f4587f565744cbaed",
+    "sourceBytes": 469557,
+    "textSha256": "d4d3596b63bab39bb0e15649704cbd94af6cfd80e824726476c298415e26701b",
+    "sections": 171,
+    "builtAt": "2026-12-06"
+  },
+  "cgst-act-2021": {
+    "file": "cgst-act-2021.txt.gz",
+    "url": "https://cbic-gst.gov.in/pdf/CGST-Act-Updated-31082021.pdf",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "1ff27caaf1293da6578e4184e1df429f52ac53e5022b82bf20d42db887ad9f7f",
+    "sourceBytes": 1748798,
+    "textSha256": "75220cf7e8d018e473038d5bca7664076fed1b3bc18dcb497f4bca727233f07b",
+    "sections": 182,
+    "builtAt": "2026-12-06"
+  },
+  "igst-act-enacted": {
+    "file": "igst-act-enacted.txt.gz",
+    "url": "https://cbic-gst.gov.in/hindi/IGST-bill-e.html",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "e037bf46024d654dd3c38883e918bcad0cb7c7342bef92fc98ae9803bd9fe798",
+    "sourceBytes": 113007,
+    "textSha256": "873450f3e5b8c0258a003abe85e62253fdccaa0c2eb2887ebbccda64a78717eb",
+    "sections": 25,
+    "builtAt": "2026-12-06"
+  },
+  "utgst-act-enacted": {
+    "file": "utgst-act-enacted.txt.gz",
+    "url": "https://cbic-gst.gov.in/hindi/UTGST-bill-e.html",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "fa5366136f93605341504eb072e085d4166ffacee52c159630fb9fb3a374883f",
+    "sourceBytes": 102172,
+    "textSha256": "6722aa24869b2e814cf2a3ce042ae28ceca2c729516a41e82dcaa464f239dc16",
+    "sections": 26,
+    "builtAt": "2026-12-06"
+  },
+  "cess-act-enacted": {
+    "file": "cess-act-enacted.txt.gz",
+    "url": "https://cbic-gst.gov.in/hindi/compensation-cess-bill-e.html",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "bd5b03e7b593cbc601364b8672b53632a24d81283f302d872b4e25c0f6858c35",
+    "sourceBytes": 74466,
+    "textSha256": "851be0d57ad7d2e078d1c0fe1798dcceaeaff1386e70503dd00636716f27af1b",
+    "sections": 14,
+    "builtAt": "2026-12-06"
+  },
+  "constitution-101": {
+    "file": "constitution-101.txt.gz",
+    "url": "https://cbic-gst.gov.in/hindi/constitution-amendment-act.html",
+    "publisher": "CBIC (Directorate General of GST)",
+    "sourceSha256": "e67594655bd1887886d957d45528c5be2b46ea310b878df60bb182c4e67a4bc9",
+    "sourceBytes": 71601,
+    "textSha256": "5aaa449b665ca6a31e904657d511c42fa3a0c8be1325c346ffc2927dffcf7486",
+    "sections": 18,
+    "builtAt": "2026-12-06"
+  }
+}

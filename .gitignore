@@ -24,3 +24,7 @@ next-env.d.ts
 deploy/service/*.exe
 deploy/service/*.xml
 deploy/service/*.log
+
+# Backups made by scripts/ops/backup.mjs (keep them outside the repository)
+backups/
+backups-task.log

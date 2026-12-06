@@ -205,6 +205,25 @@ The password is stored encrypted and is never shown again.
 
 ![Email](../screenshots/saas/12-org-smtp.png)
 
+### Company email (each company sends from its own address)
+
+Each company of the organisation can send its own mails (alerts, reminders, notices) from its own address. A company without its own email uses the organisation server above, or the platform server when the organisation has none.
+
+1. In the **Email (SMTP)** tab, scroll to **Company email**. The list shows every company, the address it sends from and through which server. Search by name, code or email, or show only companies *With own email* / *Using the default*.
+2. Click **Set up** (or **Change**) on the company and choose:
+   - **Connected mailbox**: a mailbox already connected in **Email Intelligence → Mailboxes** (Google or Microsoft sign-in, or an app password with its SMTP server). The mail goes out from that mailbox's address.
+   - **Own SMTP server**: host, port, security, user, password, From name and From email of the company's mail server.
+   - **Default server**: back to the organisation / platform server.
+3. Click **Save**, then **Send test**. **Emails of this company** lists every mail sent for that company, with failures and their reason.
+
+Passwords are stored encrypted and never shown again. Setting **Status** to *Disabled* keeps the settings but sends through the default server. Only the Organisation Administrator, or a user with **Manage settings** on *Integrations & data sources*, can change these settings.
+
+![Company email list](../screenshots/guide/company-email-01-list.png)
+
+![Company with its own SMTP server](../screenshots/guide/company-email-02-own-server.png)
+
+![Company sending through a connected mailbox](../screenshots/guide/company-email-03-mailbox.png)
+
 ## 8. Settings
 
 Menu: **Administration → Settings**. You can also click your name or photo at the bottom of the menu.
@@ -265,6 +284,7 @@ Each person chooses their own language in **Settings → My profile → Language
 | See plan, expiry, usage | Settings |
 | Change my password | Settings → My profile → Sign-in & security |
 | Load company, director and address files together | Import center → Company data migration |
+| Let a company send from its own email | Integrations & data sources → Email (SMTP) → Company email |
 | Take back an import | Import center → Company data migration → Migration history → Undo |
 | Add my photo | Settings → My profile → Upload photo |
 | Use the portal in Hindi or Tamil | Settings → My profile → Language |

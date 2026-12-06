@@ -379,6 +379,22 @@ export const ARTICLES: HelpArticle[] = [
     where: { nav: 'Settings' },
   },
   {
+    id: 'org-company-email', audiences: ['org-admin', 'user'],
+    title: 'Send each company\'s mails from its own email address', titleHi: 'Har company ka alag email (company apne email se alert bheje)',
+    keywords: ['company email', 'company smtp', 'per company email', 'each company email', 'alag email', 'har company', 'company ka email', 'sender', 'from address', 'alert email', 'company mailbox', 'email config', 'email configuration'],
+    summary: 'Integrations & data sources → Email (SMTP) → "Company email" → Set up on the company → Connected mailbox or Own SMTP server → Save → Send test.',
+    summaryHi: 'Integrations & data sources → "Email (SMTP)" → neeche "Company email" list → company par "Set up" → "Connected mailbox" (Email Intelligence ka mailbox) ya "Own SMTP server" chuniye → Save → "Send test". Jis company ka apna email nahi, wo organisation / platform server se bhejti hai.',
+    steps: [
+      'Open Integrations & data sources and the "Email (SMTP)" tab. Scroll to "Company email".',
+      'Search the company and click "Set up" (or "Change").',
+      'Choose "Connected mailbox" (a mailbox connected in Email Intelligence → Mailboxes, e.g. Gmail or Microsoft 365) or "Own SMTP server" (host, port, user, password, From email).',
+      'Click "Save", then "Send test". The company\'s mails now go out from its own address; "Emails of this company" lists them.',
+      'Choose "Default server" to return the company to the organisation (or platform) email server.',
+    ],
+    right: { surface: 'Integrations & data sources', action: 'manage_settings' },
+    where: { nav: 'Integrations & data sources', click: 'Email (SMTP)' },
+  },
+  {
     id: 'org-smtp', audiences: ['org-admin', 'user'],
     title: 'Set up your organisation\'s email (SMTP) server', titleHi: 'Apna email (SMTP) server kaise set karein',
     keywords: ['smtp', 'email server', 'mail server', 'email settings', 'gmail smtp', 'outlook', 'test mail'],

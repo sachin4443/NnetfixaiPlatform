@@ -212,6 +212,17 @@ export const HI: HelpTranslation = {
         'प्लान बदलने के लिए प्लेटफ़ॉर्म (रूट एडमिनिस्ट्रेटर) से संपर्क करें।',
       ],
     },
+    'org-company-email': {
+      title: 'हर कंपनी के मेल उसके अपने ईमेल पते से भेजें',
+      summary: 'इंटीग्रेशन और डेटा स्रोत → "Email (SMTP)" → "Company email" → कंपनी पर "Set up" → "Connected mailbox" या "Own SMTP server" → "Save" → "Send test"।',
+      steps: [
+        '"इंटीग्रेशन और डेटा स्रोत" और उसमें "Email (SMTP)" टैब खोलें। नीचे "Company email" तक जाएँ।',
+        'कंपनी खोजें और "Set up" (या "Change") दबाएँ।',
+        '"Connected mailbox" (Email Intelligence → Mailboxes में जुड़ा मेलबॉक्स, जैसे Gmail या Microsoft 365) या "Own SMTP server" (होस्ट, पोर्ट, यूज़र, पासवर्ड, From email) चुनें।',
+        '"Save" और फिर "Send test" दबाएँ। अब कंपनी के मेल उसके अपने पते से जाते हैं; "Emails of this company" में उनकी सूची दिखती है।',
+        'कंपनी को फिर से संगठन (या प्लेटफ़ॉर्म) सर्वर पर लाने के लिए "Default server" चुनें।',
+      ],
+    },
     'org-smtp': {
       title: 'अपने संगठन का ईमेल (SMTP) सर्वर सेट करें',
       summary: 'इंटीग्रेशन और डेटा स्रोत → "Email (SMTP)" → "Save settings" → "Send test"।',

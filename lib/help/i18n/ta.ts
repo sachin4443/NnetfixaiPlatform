@@ -212,6 +212,17 @@ export const TA: HelpTranslation = {
         'திட்டத்தை மாற்ற தளத்தை (ரூட் நிர்வாகி) தொடர்பு கொள்ளவும்.',
       ],
     },
+    'org-company-email': {
+      title: 'ஒவ்வொரு நிறுவனத்தின் அஞ்சல்களையும் அதன் சொந்த முகவரியிலிருந்து அனுப்புதல்',
+      summary: 'இணைப்புகள் & தரவு மூலங்கள் → "Email (SMTP)" → "Company email" → நிறுவனத்தில் "Set up" → "Connected mailbox" அல்லது "Own SMTP server" → "Save" → "Send test".',
+      steps: [
+        '"இணைப்புகள் & தரவு மூலங்கள்" மற்றும் அதில் "Email (SMTP)" தாவலைத் திறந்து "Company email" பகுதிக்குச் செல்லவும்.',
+        'நிறுவனத்தைத் தேடி "Set up" (அல்லது "Change") அழுத்தவும்.',
+        '"Connected mailbox" (Email Intelligence → Mailboxes இல் இணைக்கப்பட்ட அஞ்சல்பெட்டி, எ.கா. Gmail அல்லது Microsoft 365) அல்லது "Own SMTP server" (ஹோஸ்ட், போர்ட், பயனர், கடவுச்சொல், From email) தேர்வு செய்யவும்.',
+        '"Save" பின்னர் "Send test" அழுத்தவும். இனி நிறுவனத்தின் அஞ்சல்கள் அதன் சொந்த முகவரியிலிருந்து செல்லும்; "Emails of this company" இல் பட்டியல் தெரியும்.',
+        'நிறுவனத்தை மீண்டும் நிறுவன (அல்லது தள) சர்வருக்கு மாற்ற "Default server" தேர்வு செய்யவும்.',
+      ],
+    },
     'org-smtp': {
       title: 'உங்கள் நிறுவனத்தின் மின்னஞ்சல் (SMTP) சர்வரை அமை',
       summary: 'இணைப்புகள் & தரவு மூலங்கள் → "Email (SMTP)" → "Save settings" → "Send test".',

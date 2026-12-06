@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { exportRows } from './export'
+import { CompanyEmailSenders } from './company-email'
 import { SmtpForm } from './smtp-form'
 import { api, Badge, Button, Card, Field, fmtDate, fmtMoney, inputClass, Message, Table, Td } from './ui'
 
@@ -16,7 +17,12 @@ export function IntegrationsCenter() {
     <div className="mx-auto flex max-w-[1400px] flex-col gap-5 px-4 py-7 sm:px-7">
       <div><h1 className="text-2xl font-semibold text-[#102d4b]">Integrations & data sources</h1><p className="text-sm text-slate-500">Tally (TallyPrime and Tally.ERP 9, detected automatically) and email (SMTP).</p></div>
       <div className="flex gap-1">{([['tally', 'Tally'], ['email', 'Email (SMTP)']] as const).map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === id ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}</div>
-      {tab === 'tally' ? <TallyPanel /> : <SmtpForm endpoint="/api/organization/smtp" title="Your organisation's email server" note="Mails of your organisation (user invitations, alerts) go out through this server. Without one, the platform email server is used." />}
+      {tab === 'tally' ? <TallyPanel /> : (
+        <div className="flex flex-col gap-5">
+          <SmtpForm endpoint="/api/organization/smtp" title="Your organisation's email server" note="Mails of your organisation (user invitations, alerts) go out through this server. Without one, the platform email server is used. A company with its own email (below) sends from that instead." />
+          <CompanyEmailSenders />
+        </div>
+      )}
     </div>
   )
 }

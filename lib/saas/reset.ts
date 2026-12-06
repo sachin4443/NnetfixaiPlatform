@@ -19,7 +19,7 @@ export type ResetScope = keyof typeof RESET_SCOPES
 
 const EMPLOYEE_TABLES = ['hr_employee_documents', 'hr_employee_activity', 'hr_employees', 'hr_departments', 'hr_designations']
 const MASTER_TABLES = [...SECTION_TABLE_NAMES, 'organization_master_records', 'organization_master_audit_logs', 'organization_master_import_batches',
-  'company_bank_accounts', 'company_documents', 'company_gst_filings', 'company_gst_documents', 'company_income_tax_documents', 'data_migration_runs']
+  'company_bank_accounts', 'company_documents', 'company_gst_filings', 'company_gst_documents', 'company_income_tax_documents', 'company_email_settings', 'data_migration_runs']
 
 async function existing(db: Pool | PoolClient, tables: string[]) {
   const { rows } = await db.query<{ name: string }>(`SELECT t AS name FROM unnest($1::text[]) t WHERE to_regclass(t) IS NOT NULL`, [tables])

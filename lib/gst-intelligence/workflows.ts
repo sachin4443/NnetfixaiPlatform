@@ -14,6 +14,7 @@ import {
   reconcileGstr2b,
   researchRemedy,
   runAuditDimensions,
+  sqlArray,
 } from './engines'
 import { GstRecordError, newCorrelationId } from './crud'
 
@@ -108,11 +109,21 @@ function dateAfter(text: string, labels: RegExp): string | null {
 }
 
 function amountAfter(text: string, labels: RegExp): number | null {
-  const pattern = new RegExp(`(?:${labels.source})[^\\n\\d]{0,60}?(?:rs\\.?|inr|₹)?\\s*([\\d,]+(?:\\.\\d{1,2})?)`, 'i')
-  const match = pattern.exec(text)
-  if (!match) return null
-  const value = Number(match[1]!.replace(/,/g, ''))
-  return Number.isFinite(value) && value > 0 ? value : null
+  const amount = '([\\d,]+(?:\\.\\d{1,2})?)'
+  // Most reliable first: a line that starts with the label ("Tax: Rs. 4,85,600"),
+  // then the label followed by a currency marker, never a bare number — a bare
+  // number after "interest" is usually a section ("under Section 50").
+  const patterns = [
+    new RegExp(`^\\s*(?:${labels.source})[^\\n\\d:]{0,30}[:\\-]\\s*(?:rs\\.?|inr|₹)?\\s*${amount}`, 'im'),
+    new RegExp(`(?:${labels.source})[^\\n\\d]{0,60}?(?:rs\\.?|inr|₹)\\s*${amount}`, 'i'),
+  ]
+  for (const pattern of patterns) {
+    const match = pattern.exec(text)
+    if (!match) continue
+    const value = Number(match[1]!.replace(/,/g, ''))
+    if (Number.isFinite(value) && value > 0) return value
+  }
+  return null
 }
 
 export type NoticeExtraction = {
@@ -283,7 +294,7 @@ export async function ingestNotice(actor: WorkflowActor, input: { companyId: str
       ${extracted.noticeDate}, ${extracted.taxPeriodFrom}, ${extracted.taxPeriodTo}, ${extracted.sections[0] ?? null}, ${extracted.responseDueDate}, ${extracted.hearingDate},
       'RECEIVED', ${extracted.demandTax ?? 0}, ${extracted.demandInterest ?? 0}, ${extracted.demandPenalty ?? 0}, ${extracted.totalExposure ?? 0},
       ${limitation?.provision ?? null}, ${limitation?.deadline ?? null}, ${Boolean(limitation)}, ${str(sourceDocument[0]?.id)}, ${read.text.slice(0, 100000)},
-      ${read.ocr ? read.ocrConfidence : 100}, 'PENDING',
+      ${read.ocr ? Math.min(1, (read.ocrConfidence ?? 0) / 100) : 1}, 'PENDING',
       ${`Uploaded from ${input.fileName} (SHA-256 ${hash.slice(0, 16)}…). Form ${extracted.form ?? 'not read'}${extracted.din ? `, DIN ${extracted.din}` : ''}.`})
     returning id`)
   const noticeId = str(notice[0]?.id)
@@ -525,6 +536,21 @@ function priorityFor(kind: string, rateChange: boolean, sections: string[]): str
  * already holds, its impact listed, and a review case opened. It ends at
  * REVIEW_PENDING; nothing is published until a verified expert approves.
  */
+/**
+ * "Section 16(2)(aa)" as both the cited form and the library's reference
+ * ("CGST Act, 2017 — Section 16"), so a citation finds its provision.
+ */
+function provisionRefs(sections: string[]): string[] {
+  const out = new Set<string>()
+  for (const section of sections) {
+    const base = section.replace(/\s*\(.*$/, '').trim()
+    out.add(section)
+    out.add(base)
+    out.add(`CGST Act, 2017 — ${base}`)
+  }
+  return [...out]
+}
+
 export async function ingestLegalUpdate(actor: WorkflowActor, input: { fileName: string; buffer: Buffer; jurisdictionCode?: string | null; externalUrl?: string | null; sourceCode?: string | null }) {
   checkUpload(input.fileName, input.buffer)
   const jurisdictionCode = await jurisdictionExists(actor.userId, input.jurisdictionCode)
@@ -534,18 +560,36 @@ export async function ingestLegalUpdate(actor: WorkflowActor, input: { fileName:
     : await manualUploadSource(actor.userId)
   const externalUrl = input.externalUrl?.trim() || `upload://${input.fileName}`
 
-  const duplicate = await rows(sql`select id, state, title from gst.update_queue where owner_user_id = ${actor.userId} and content_hash = ${contentHash} limit 1`)
+  // A file that failed, was rejected or withdrawn may be sent again.
+  const duplicate = await rows(sql`select id, state, title from gst.update_queue where owner_user_id = ${actor.userId} and content_hash = ${contentHash}
+                                  and state not in ('PARSER_FAILED', 'REJECTED', 'WITHDRAWN', 'SOURCE_UNAVAILABLE') limit 1`)
   if (duplicate[0]) {
     return { queueId: str(duplicate[0].id), state: 'DUPLICATE', duplicateOf: str(duplicate[0].id), message: `This exact file is already in the update queue (${str(duplicate[0].title)}, ${str(duplicate[0].state)}).` }
   }
 
+  // The same file sent again after a failure, rejection or withdrawal reuses
+  // its row (one row per source, URL and content); its events keep the history.
   const created = await rows(sql`
     insert into gst.update_queue (owner_user_id, source_id, jurisdiction_code, external_url, content_hash, state, event_type, priority, parser_status, title)
     values (${actor.userId}, ${sourceId}, ${jurisdictionCode}, ${externalUrl}, ${contentHash}, 'DISCOVERED', 'DISCOVERED', 'MEDIUM', 'PENDING', ${input.fileName})
+    on conflict (owner_user_id, source_id, external_url, content_hash) do update
+      set state = 'DISCOVERED', parser_status = 'PENDING', parser_error = null, review_case_id = null, jurisdiction_code = excluded.jurisdiction_code, updated_at = now()
     returning id`)
   const queueId = str(created[0]?.id)
   await db.execute(sql`insert into gst.update_events (owner_user_id, queue_id, from_state, to_state, event_type, actor, detail)
                        values (${actor.userId}, ${queueId}, null, 'DISCOVERED', 'DISCOVERED', ${actor.userName}, ${`Uploaded ${input.fileName}`})`)
+  try {
+    return await processLegalUpdate(actor, input, { queueId, contentHash, sourceId, externalUrl, jurisdictionCode })
+  } catch (error) {
+    // Never leave a half-processed row behind: mark it failed so the file can be sent again.
+    const message = error instanceof Error ? error.message.slice(0, 300) : 'processing failed'
+    await setUpdateState(actor, queueId, 'PARSER_FAILED', 'Processing stopped; the file can be uploaded again.', sql`, parser_status = 'FAILED', parser_error = ${message}`).catch(() => undefined)
+    throw error
+  }
+}
+
+async function processLegalUpdate(actor: WorkflowActor, input: { fileName: string; buffer: Buffer }, ctx: { queueId: string; contentHash: string; sourceId: string; externalUrl: string; jurisdictionCode: string }) {
+  const { queueId, contentHash, sourceId, externalUrl, jurisdictionCode } = ctx
   await setUpdateState(actor, queueId, 'QUARANTINED', `File signature and size checked; SHA-256 ${contentHash.slice(0, 16)}…`)
 
   let read
@@ -590,11 +634,11 @@ export async function ingestLegalUpdate(actor: WorkflowActor, input: { fileName:
 
   // Impact (spec §10.6): a candidate list, not a conclusion.
   const provisions = instrument.sections.length
-    ? await rows(sql`select id, provision_reference from gst.legal_provisions where owner_user_id = ${actor.userId} and provision_reference = any(${instrument.sections}::text[])`)
+    ? await rows(sql`select id, provision_reference from gst.legal_provisions where owner_user_id = ${actor.userId} and provision_reference = any(${sqlArray(provisionRefs(instrument.sections))})`)
     : []
   const companies = instrument.sections.length
     ? await rows(sql`select distinct c.id, c.legal_name from gst.notices n join organization_master_companies c on c.id = n.company_id
-                     where n.owner_user_id = ${actor.userId} and n.status not in ('CLOSED') and n.primary_provision = any(${instrument.sections}::text[]) limit 100`)
+                     where n.owner_user_id = ${actor.userId} and n.status not in ('CLOSED') and regexp_replace(n.primary_provision, '\\s*\\(.*$', '') = any(${sqlArray(instrument.sections.map((item) => item.replace(/\s*\(.*$/, '')))}) limit 100`)
     : []
   const registrations = jurisdictionCode === 'IN-CENTRAL'
     ? await rows(sql`select count(distinct company_id)::int as total from gst.gst_registrations where owner_user_id = ${actor.userId}`)
@@ -924,7 +968,7 @@ export async function searchGstKnowledge(ownerUserId: string, question: string, 
   if (sectionRefs.length) {
     const exact = await rows(sql`select p.id, p.provision_reference, p.heading, p.document_id, d.title, d.authority_level, d.legal_effect, p.source_text_status
                                  from gst.legal_provisions p join gst.legal_documents d on d.id = p.document_id
-                                 where p.owner_user_id = ${ownerUserId} and p.provision_reference = any(${sectionRefs}::text[]) limit 10`)
+                                 where p.owner_user_id = ${ownerUserId} and p.provision_reference = any(${sqlArray(provisionRefs(sectionRefs))}) limit 10`)
     for (const row of exact) hits.push({ kind: 'provision', id: str(row.id), title: `${str(row.provision_reference)} — ${str(row.heading)}`, locator: `${str(row.title)}, ${str(row.provision_reference)}`, excerpt: str(row.heading), authorityLevel: num(row.authority_level) || 2, legalEffect: str(row.legal_effect), status: str(row.source_text_status), score: 1, documentId: str(row.document_id), provisionId: str(row.id), caseLawId: null, chunkId: null })
   }
   if (words.length) {

@@ -48,6 +48,15 @@ import { ENTITIES } from './registry'
  *    wording is only ever quoted from an ingested, source-verified document.
  */
 
+/**
+ * A Postgres array literal built from bound parameters. Drizzle expands a bare
+ * JS array into a tuple "($1, $2)", which `= any(...)` cannot read.
+ */
+export function sqlArray(values: string[], type: 'text' | 'uuid' = 'text'): SQL {
+  const items = values.length ? sql.join(values.map((value) => sql`${value}`), sql`, `) : sql``
+  return type === 'uuid' ? sql`array[${items}]::uuid[]` : sql`array[${items}]::text[]`
+}
+
 export type EngineActor = { userId: string; userName: string; companyId: string | null }
 
 type Rows = Record<string, unknown>[]
@@ -2098,7 +2107,7 @@ export async function computeStateComparison(input: { ownerUserId: string; juris
 }> {
   const codes = input.jurisdictionCodes ?? []
   const filter = codes.length > 0
-    ? sql` and j.jurisdiction_code = any(${codes})`
+    ? sql` and j.jurisdiction_code = any(${sqlArray(codes)})`
     : sql``
 
   const rows = await query(

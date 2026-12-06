@@ -15,6 +15,7 @@ import {
   reconcileGstr2b,
   researchRemedy,
   resolveRate,
+  sqlArray,
 } from './engines'
 import { buildResearchDraft, openReviewCase, persistAuditRun, searchGstKnowledge, sha256, type WorkflowActor } from './workflows'
 
@@ -101,15 +102,15 @@ async function run(name: string, args: Args, actor: WorkflowActor): Promise<unkn
       const reference = text(args, 'provision_reference')
       const provision = await db.execute(sql`select p.id, p.provision_reference, p.heading, p.chapter, p.source_text_status, p.jurisdiction_code, d.title as document, d.document_code
                                               from gst.legal_provisions p join gst.legal_documents d on d.id = p.document_id
-                                              where p.owner_user_id = ${owner} and lower(p.provision_reference) = lower(${reference}) limit 5`)
+                                              where p.owner_user_id = ${owner} and (lower(p.provision_reference) = lower(${reference}) or lower(p.provision_reference) = lower(${`CGST Act, 2017 — ${reference.replace(/\s*\(.*$/, '')}`})) limit 5`)
       const ids = (provision.rows as { id: string }[]).map((row) => row.id)
-      const versions = ids.length ? await db.execute(sql`select provision_id, version_number, effective_from, effective_to, verification_status, change_summary from gst.provision_versions where provision_id = any(${ids}::uuid[]) order by effective_from desc`) : { rows: [] }
+      const versions = ids.length ? await db.execute(sql`select provision_id, version_number, effective_from, effective_to, verification_status, change_summary from gst.provision_versions where provision_id = any(${sqlArray(ids, 'uuid')}) order by effective_from desc`) : { rows: [] }
       return { provisions: provision.rows, versions: versions.rows }
     }
     case 'gst.get_law_as_of': {
       const law = await computeLawAsOf({ ownerUserId: owner, asOfDate: text(args, 'as_of_date'), jurisdictionCode: text(args, 'jurisdiction_code') })
       const reference = text(args, 'provision_reference').toLowerCase()
-      return { asOfDate: law.asOfDate, jurisdictionCode: law.jurisdictionCode, provisions: law.provisions.filter((item) => item.reference.toLowerCase() === reference), warnings: law.warnings }
+      return { asOfDate: law.asOfDate, jurisdictionCode: law.jurisdictionCode, provisions: law.provisions.filter((item) => item.reference.toLowerCase() === reference || item.reference.toLowerCase() === `cgst act, 2017 — ${reference.replace(/\s*\(.*$/, '')}`), warnings: law.warnings }
     }
     case 'gst.search_notifications':
     case 'gst.search_circulars': {

@@ -5,12 +5,13 @@ import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
 import { ragDocumentChunks, ragDocuments } from '@/lib/db/schema'
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const runtime = 'nodejs'
 const MODEL = 'openai/text-embedding-3-small'
 const searchSchema = z.object({ query: z.string().trim().min(1).max(2000), top_k: z.number().int().min(1).max(20).optional() })
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const sessionUser = await requireApiUser(request)
   if (!sessionUser) return apiAuthError(request)
   // Workspace-scoped user: members work on the owner's documents, within their rights.
@@ -48,3 +49,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Vector search is temporarily unavailable. Try again shortly.' }, { status: 503 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

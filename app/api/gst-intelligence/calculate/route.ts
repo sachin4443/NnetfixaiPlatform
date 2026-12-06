@@ -14,6 +14,7 @@ import {
   resolveRate,
 } from '@/lib/gst-intelligence/engines'
 import { APPEAL_FORUMS, SUPPLY_TYPES } from '@/lib/gst-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,7 +70,7 @@ function optionalString(value: unknown): string | undefined {
  * snapshot, the rule version and the rounding policy so the result can be
  * reproduced exactly years later.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolveGstActor(request)
   if (!actor) return apiAuthError(request)
 
@@ -208,3 +209,6 @@ export async function POST(request: NextRequest) {
 function headAmount(heads: { head: string; rounded: number }[], name: string): number {
   return heads.filter((head) => head.head === name).reduce((sum, head) => sum + head.rounded, 0)
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

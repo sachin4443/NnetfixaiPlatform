@@ -2,11 +2,12 @@ import { canConfigure, forbidden, json, requireActor, serverError } from '@/lib/
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { dispatchN8nEvent } from '@/lib/email-intelligence/n8n'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 /** POST /api/email-intelligence/n8n/test — sends a signed `test.ping` to the configured Webhook node. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -28,3 +29,6 @@ export async function POST(request: Request) {
     return serverError('Unable to send the n8n test event.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

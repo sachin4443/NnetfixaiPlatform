@@ -5,12 +5,13 @@ import { db } from '@/lib/db/index'
 import { resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { ENGINE_CONFIG_DEFAULTS, SPECIAL_CHECKS, AI_AGENTS } from '@/lib/property-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 const CONFIG_KEYS = Object.keys(ENGINE_CONFIG_DEFAULTS) as (keyof typeof ENGINE_CONFIG_DEFAULTS)[]
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   })
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -78,3 +79,7 @@ export async function PUT(request: NextRequest) {
 
   return NextResponse.json({ config, enabledSpecialChecks, enabledAgents })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PUT = withTenant(handlePUT)

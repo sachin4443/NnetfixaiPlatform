@@ -4,6 +4,7 @@ import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/a
 import { createRecord, listRecords, PropertyRecordError } from '@/lib/property-intelligence/crud'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { getEntity } from '@/lib/property-intelligence/registry'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
  * `?entity=` selects the table; the registry supplies the fields, the closed
  * vocabularies, the mandatory flags and the company / property scope.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
 
@@ -79,3 +80,7 @@ export function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : 'Unexpected error'
   return NextResponse.json({ error: message }, { status: 500 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

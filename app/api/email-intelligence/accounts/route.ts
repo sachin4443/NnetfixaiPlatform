@@ -10,6 +10,7 @@ import { ACCESS_POLICIES, EMAIL_PROVIDERS } from '@/lib/email-intelligence/const
 import { storeCredential, vaultStatus } from '@/lib/email-intelligence/credentials'
 import { oauthStatus } from '@/lib/email-intelligence/oauth'
 import { PROVIDER_PRESETS } from '@/lib/email-intelligence/providers'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,7 +51,7 @@ const PUBLIC_COLUMNS = {
 }
 
 /** GET /api/email-intelligence/accounts — mailbox accounts for this workspace. */
-export async function GET() {
+async function handleGET() {
   const context = await requireActor()
   if (!context.ok) return context.response
   try {
@@ -104,7 +105,7 @@ export async function GET() {
  * is unavailable the account is still created in `setup_required` state and the
  * response says so explicitly, rather than falling back to plaintext storage.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -191,3 +192,7 @@ export async function POST(request: Request) {
     return serverError('Unable to connect the mailbox.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

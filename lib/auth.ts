@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth'
-import { pool } from '@/lib/db/index'
+import { masterPool } from '@/lib/db/master'
 
 const appBaseUrl = (process.env.BETTER_AUTH_URL || process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
 
@@ -14,17 +14,24 @@ function trustedOrigins(): string[] {
 }
 
 export const auth = betterAuth({
-  database: pool,
+  // Logins live in the master database (SaaS_MasterDB), shared by every organisation.
+  database: masterPool,
+  user: {
+    additionalFields: {
+      isRootAdmin: { type: 'boolean', defaultValue: false, input: false },
+      mustChangePassword: { type: 'boolean', defaultValue: false, input: false },
+    },
+  },
   databaseHooks: {
     user: {
       create: {
-        // Authoritative first-user gate: runs inside the same better-auth code
-        // path that creates the user, so no URL-matching quirk in the route
-        // handler can bypass it. Registration is possible only while the user
-        // table is empty and only for INITIAL_ADMIN_EMAIL; the unique email
-        // index collapses concurrent bootstrap attempts to a single success.
+        // Public self sign-up is closed. Logins are created by the Root
+        // Administrator (organisations), by an Organisation Administrator
+        // (User Rights) or by the bootstrap scripts, all directly in the
+        // master database. The only sign-up better-auth accepts is the very
+        // first login of an empty install, for INITIAL_ADMIN_EMAIL.
         before: async (user) => {
-          const result = await pool.query<{ hasUser: boolean }>(
+          const result = await masterPool.query<{ hasUser: boolean }>(
             'SELECT EXISTS (SELECT 1 FROM public."user" LIMIT 1) AS "hasUser"',
           )
           const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase()

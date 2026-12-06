@@ -7,6 +7,7 @@ import { getLookups } from '@/lib/gst-intelligence/crud'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
 import { computeCommandInsights, loadEngineConfig } from '@/lib/gst-intelligence/engines'
 import { GST_AGENTS, JURISDICTIONS, MCP_TOOLS } from '@/lib/gst-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * foreign key, the saved engine configuration, the twelve Command Center KPIs
  * and a record count per entity for the navigation badges.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolveGstActor(request)
   if (!actor) return apiAuthError(request)
 
@@ -72,3 +73,6 @@ export async function GET(request: NextRequest) {
     mcpTools: MCP_TOOLS.map((tool) => ({ name: tool.name, purpose: tool.purpose, sideEffect: tool.sideEffect, guarded: tool.guarded })),
   })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

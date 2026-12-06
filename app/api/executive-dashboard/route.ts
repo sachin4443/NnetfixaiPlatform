@@ -3,8 +3,9 @@ import { desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
 import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
 
@@ -68,3 +69,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unable to load dashboard data from the database.' }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

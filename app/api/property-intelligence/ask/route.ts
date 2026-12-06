@@ -5,6 +5,7 @@ import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/a
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { buildTimeline, detectContradictions, documentCoverage, extentReconciliation, verificationChecklist } from '@/lib/property-intelligence/engines'
 import { loadPropertyContext, text } from '@/lib/property-intelligence/property-context'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -120,7 +121,7 @@ function buildEvidencePack(snapshot: Awaited<ReturnType<typeof loadPropertyConte
  * evidence pack built from stored records, so it cannot be prompted into
  * asserting facts the system does not hold.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -168,3 +169,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message }, { status: 502 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

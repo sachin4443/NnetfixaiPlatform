@@ -116,6 +116,25 @@ together with the database.
 
 ---
 
+## 0c. Multi-organisation (Root Admin) upgrade
+
+The data already in `DATABASE_URL` stays where it is and becomes organisation **1001, MARG Group**.
+A separate master database, `SaaS_MasterDB`, holds the logins, the organisations, the plans and the billing.
+
+1. Put these in `.env.local` on the server, **not** in Git:
+   ```
+   ROOT_ADMIN_EMAIL=<root admin email, not a MARG login>
+   ROOT_ADMIN_INITIAL_PASSWORD=<temporary password>
+   ```
+2. Run `deploy-iis.bat -Rebuild` (or `pnpm db:migrate`, then `pnpm saas:bootstrap`, then `pnpm build`).
+3. Sign in with the Root email. You must change the temporary password first.
+4. Remove `ROOT_ADMIN_INITIAL_PASSWORD` from `.env.local`.
+
+What to read next:
+- Guide: `docs/user-guide/root-admin-and-organisation-guide.md`.
+- Design and limits: `docs/erp-saas/phase-2-multi-organisation.md`.
+- Tests: `docs/testing/saas-test-report.md`.
+
 ## 1. Environment variables
 
 Set these in `.env.local` (template: `.env.example`).

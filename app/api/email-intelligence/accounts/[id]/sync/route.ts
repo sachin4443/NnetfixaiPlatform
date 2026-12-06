@@ -6,6 +6,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { SYNC_ALREADY_RUNNING, syncAccount } from '@/lib/email-intelligence/imap-sync'
 import { dispatchN8nEvent } from '@/lib/email-intelligence/n8n'
 import { after } from 'next/server'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ id: string }> }
  * the same intelligence pipeline as an import, so sync and import produce
  * identical records.
  */
-export async function POST(request: Request, { params }: Params) {
+async function handlePOST(request: Request, { params }: Params) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -82,3 +83,6 @@ export async function POST(request: Request, { params }: Params) {
     return serverError('Unable to sync the mailbox.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

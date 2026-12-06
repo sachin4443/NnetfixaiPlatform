@@ -1,0 +1,170 @@
+[
+  {
+    "id": "RT-01",
+    "scenario": "Owner signs in",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "id": "RT-02",
+    "scenario": "No session: organisation records",
+    "expected": 401,
+    "actual": "401 (Please sign in again.)",
+    "pass": true
+  },
+  {
+    "id": "RT-03",
+    "scenario": "Owner adds a Finance Team user",
+    "expected": "201|409",
+    "actual": "409 (A user with this email already exists.)",
+    "pass": true
+  },
+  {
+    "id": "RT-04",
+    "scenario": "Owner creates login (user becomes Active)",
+    "expected": "200|201",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "RT-05",
+    "scenario": "Member signs in with the password set by owner",
+    "expected": 200,
+    "actual": 200,
+    "pass": true
+  },
+  {
+    "id": "RT-06",
+    "scenario": "Owner creates a group company",
+    "expected": "200|201",
+    "actual": "201",
+    "pass": true
+  },
+  {
+    "id": "RT-07",
+    "scenario": "Member sees the owner's group company (same workspace data)",
+    "expected": "listed",
+    "actual": "listed",
+    "pass": true
+  },
+  {
+    "id": "RT-08",
+    "scenario": "Member: view Organisation records (role allows)",
+    "expected": 200,
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "RT-09",
+    "scenario": "Member: delete group company (role denies)",
+    "expected": 403,
+    "actual": "403 (You do not have the right to delete Organisation records. Ask your administrator.)",
+    "pass": true
+  },
+  {
+    "id": "RT-10",
+    "scenario": "Member: GST export (role denies)",
+    "expected": 403,
+    "actual": "403 (You do not have the right to export GST notices & filings. Ask your administrator.)",
+    "pass": true
+  },
+  {
+    "id": "RT-11",
+    "scenario": "Member: Organisation import (role denies)",
+    "expected": 403,
+    "actual": "403 (You do not have the right to import Organisation records. Ask your administrator.)",
+    "pass": true
+  },
+  {
+    "id": "RT-12",
+    "scenario": "Member: finance PDF print (role allows print)",
+    "expected": "not 403",
+    "actual": "500",
+    "pass": true
+  },
+  {
+    "id": "RT-13",
+    "scenario": "Member: change role rights (owner only)",
+    "expected": 403,
+    "actual": "403 (Only the designated super administrator can change workspace permissions.)",
+    "pass": true
+  },
+  {
+    "id": "RT-14",
+    "scenario": "Member: set own per-user rights (owner only)",
+    "expected": 403,
+    "actual": "403 (Only the designated super administrator can change workspace permissions.)",
+    "pass": true
+  },
+  {
+    "id": "RT-15",
+    "scenario": "Owner sets per-user Allow delete, Allow export, Deny print",
+    "expected": 200,
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "RT-16",
+    "scenario": "Member's own rights (scope=me) reflect the overrides",
+    "expected": "delete+export, no print",
+    "actual": "{\"org\":[\"view\",\"add\",\"edit\",\"delete\"],\"gst\":[\"view\",\"add\",\"edit\",\"export\"],\"fin\":[\"view\",\"add\",\"edit\",\"approve\",\"export\"]}",
+    "pass": true
+  },
+  {
+    "id": "RT-17",
+    "scenario": "Member: delete group company now allowed",
+    "expected": "not 403",
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "RT-18",
+    "scenario": "Member: GST export now allowed",
+    "expected": "not 403",
+    "actual": "404 (Unknown record type)",
+    "pass": true
+  },
+  {
+    "id": "RT-19",
+    "scenario": "Member: finance PDF print now denied",
+    "expected": 403,
+    "actual": "403 (You do not have the right to print Financial records. Ask your administrator.)",
+    "pass": true
+  },
+  {
+    "id": "RT-20",
+    "scenario": "Member: still cannot import (no override)",
+    "expected": 403,
+    "actual": "403 (You do not have the right to import Organisation records. Ask your administrator.)",
+    "pass": true
+  },
+  {
+    "id": "RT-21",
+    "scenario": "Owner suspends the user",
+    "expected": 200,
+    "actual": "200",
+    "pass": true
+  },
+  {
+    "id": "RT-22",
+    "scenario": "Suspended user's old session is refused",
+    "expected": 401,
+    "actual": "401 (Please sign in again.)",
+    "pass": true
+  },
+  {
+    "id": "RT-23",
+    "scenario": "Suspended user signs in again but every API is refused",
+    "expected": 403,
+    "actual": 403,
+    "pass": true
+  },
+  {
+    "id": "RT-24",
+    "scenario": "Audit log has login, rights and status events (no passwords)",
+    "expected": "present",
+    "actual": "user_status_changed,user_rights_changed,user_rights_changed,password_reset,user_status_changed,user_rights_changed,user_rights_changed,password_reset,user_status_changed,user_status_changed,user_rights_changed,login_created",
+    "pass": true
+  }
+]

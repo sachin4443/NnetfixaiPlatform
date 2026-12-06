@@ -14,6 +14,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { sha256 } from '@/lib/email-intelligence/text'
 import { decrypt, encrypt } from '@/lib/email-intelligence/credentials'
 import { dispatchSystemAlert } from '@/lib/email-intelligence/notifications'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -27,7 +28,7 @@ export const maxDuration = 300
 const BACKUP_JOB = 'backup'
 
 /** GET /api/email-intelligence/backups — backup history and restore window. */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
  * Restore is gated behind `restoreRequiresApproval` and always audited, because
  * it writes over live email records.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -364,3 +365,7 @@ async function pruneOldBackups(ownerUserId: string, retentionDays: number) {
   ))
   return stale.length
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
 import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,7 +79,7 @@ function serializeRecordData(data: Record<string, unknown>) {
   return JSON.stringify(redactRecordData(data))
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
 
@@ -199,3 +200,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

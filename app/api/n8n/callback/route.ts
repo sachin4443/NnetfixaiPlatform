@@ -6,7 +6,8 @@ import { db } from "@/lib/db/index";
 import { statements, lines } from "@/lib/db/finance";
 import { organizationMasterAuditLogs as log } from "@/lib/db/schema";
 import { mask } from "@/lib/finance-engine";
-export async function POST(req: Request) {
+import { withTenant } from '@/lib/db/tenant-context'
+async function handlePOST(req: Request) {
   if (Number(req.headers.get("content-length")) > 1_000_000)
     return new Response(null, { status: 413 });
   const body = await req.text();
@@ -84,3 +85,6 @@ export async function POST(req: Request) {
   });
   return NextResponse.json({ accepted: ok }, { status: ok ? 200 : 409 });
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

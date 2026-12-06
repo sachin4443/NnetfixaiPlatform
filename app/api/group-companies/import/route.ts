@@ -6,6 +6,7 @@ import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterComp
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { companySchema } from '@/lib/organization-master-validation'
 import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 // Bulk import for the group-first flow:
 //  - resource=groups    → create group companies (Company ID + Group Code auto-generated)
@@ -216,7 +217,7 @@ async function importCompanies(user: ImportUser, rows: Record<string, unknown>[]
   return { total: rows.length, inserted, updated: 0, skipped: errors.length, errors: errors.slice(0, 100) }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
@@ -227,3 +228,6 @@ export async function POST(request: Request) {
     : await importCompanies({ id: user.id, email: user.email }, parsed.data.rows)
   return NextResponse.json({ summary })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

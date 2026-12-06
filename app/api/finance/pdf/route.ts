@@ -2,7 +2,8 @@ import { PDFParse } from "pdf-parse";
 import { pathToFileURL } from "node:url";
 import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 import { mask } from "@/lib/finance-engine";
-export async function POST(req: Request) {
+import { withTenant } from '@/lib/db/tenant-context'
+async function handlePOST(req: Request) {
   if (!(await requireApiUser(req))) return apiAuthError(req)
   // Fail closed: a missing or malformed Content-Length is treated as too large
   // rather than silently accepted.
@@ -43,3 +44,6 @@ export async function POST(req: Request) {
     await parser.destroy();
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

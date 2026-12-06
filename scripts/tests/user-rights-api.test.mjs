@@ -8,7 +8,13 @@ function record(id, scenario, expected, actual, pass) {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${id}  ${scenario}  expected=${expected} actual=${actual}`)
 }
 async function signIn(email, password) {
-  const r = await fetch(`${BASE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body: JSON.stringify({ email, password }) })
+  // Production has sign-in rate limiting (429): wait and try again.
+  let r
+  for (let attempt = 0; attempt < 6; attempt++) {
+    r = await fetch(`${BASE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body: JSON.stringify({ email, password }) })
+    if (r.status !== 429) break
+    await new Promise((done) => setTimeout(done, 11000))
+  }
   const cookie = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ')
   return { status: r.status, cookie }
 }

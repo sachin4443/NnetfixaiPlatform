@@ -20,6 +20,7 @@ import {
 } from "@/lib/db/finance";
 import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 import { reconcile, mask, financeGroups } from "@/lib/finance-engine";
+import { withTenant } from '@/lib/db/tenant-context'
 const banks = sections.banking,
   fail = (error: string, status = 400) =>
     NextResponse.json({ error }, { status });
@@ -72,7 +73,7 @@ const scoped = (
   o: string,
   c: string,
 ) => and(eq(t.owner, o), eq(t.company, c));
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const user = await requireApiUser(req);
   if (!user) return apiAuthError(req);
   const url = new URL(req.url),
@@ -223,7 +224,7 @@ function isAllowedOrigin(origin: string, req: Request): boolean {
   return origin === selfOrigin || origin === new URL(req.url).origin;
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const user = await requireApiUser(req);
   if (!user) return apiAuthError(req);
   const origin = req.headers.get("origin");
@@ -705,3 +706,7 @@ export async function POST(req: Request) {
     return fail(message);
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

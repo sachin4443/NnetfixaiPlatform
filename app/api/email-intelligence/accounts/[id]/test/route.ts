@@ -7,6 +7,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { testImapConnection } from '@/lib/email-intelligence/imap-sync'
 import { resolveMailAuth } from '@/lib/email-intelligence/mail-auth'
 import { testSmtpConnection } from '@/lib/email-intelligence/smtp'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -22,7 +23,7 @@ type CheckResult = { status: 'pass' | 'fail' | 'skipped'; detail: string; latenc
  * handshake. No mail is downloaded or sent. The result is persisted on the
  * account so the settings screen can show the last known health.
  */
-export async function POST(_request: Request, { params }: Params) {
+async function handlePOST(_request: Request, { params }: Params) {
   const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -106,3 +107,6 @@ export async function POST(_request: Request, { params }: Params) {
     return serverError('Unable to test the mailbox connection.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

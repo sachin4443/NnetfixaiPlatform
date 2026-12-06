@@ -1,10 +1,10 @@
 import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
-import { user, userRightsDirectoryUsers } from '@/lib/db/schema'
+import { userRightsDirectoryUsers } from '@/lib/db/schema'
 import { auth } from '@/lib/auth'
-import { isInitialAdmin } from '@/lib/require-api-user'
+import { enterTenant, isInitialAdmin } from '@/lib/require-api-user'
 import { apiRuleFor, deniedMessage, resolveAccess } from '@/lib/access-control'
 import { ROLE_CATEGORY_ACCESS, canonicalNotificationRole } from './constants'
 import { accessibleCategories } from './rag-index'
@@ -27,15 +27,16 @@ export type ApiContext = { ok: true; actor: ApiActor } | { ok: false; response: 
  * from the same single source rather than each route re-implementing it.
  */
 export async function requireActor(request?: Request): Promise<ApiContext> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const requestHeaders = request?.headers ?? await headers()
+  const session = await auth.api.getSession({ headers: requestHeaders })
   if (!session?.user?.id) {
     return { ok: false, response: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) }
   }
-  const [row] = await db.select({
-    id: user.id, email: user.email, name: user.name,
-  }).from(user).where(eq(user.id, session.user.id)).limit(1)
-  if (!row) {
-    return { ok: false, response: NextResponse.json({ error: 'User record not found.' }, { status: 401 }) }
+  const row = { id: session.user.id, email: session.user.email, name: session.user.name }
+  // Organisation of the caller: points this request's database at it.
+  const tenant = await enterTenant(request ?? new Request('http://local/api/email-intelligence', { headers: requestHeaders }), row.id)
+  if (tenant.kind !== 'organization') {
+    return { ok: false, response: NextResponse.json({ error: tenant.message }, { status: tenant.status }) }
   }
   // Directory rows are keyed by the email they belong to. The stored userId is
   // the admin who created the row, so matching on it would give every user the
@@ -48,8 +49,8 @@ export async function requireActor(request?: Request): Promise<ApiContext> {
     .where(sql`lower(${userRightsDirectoryUsers.email}) = ${row.email.trim().toLowerCase()}`)
     .limit(1)
 
-  // The bootstrap admin (INITIAL_ADMIN_EMAIL) always retains access so a
-  // misconfigured directory can never lock the organisation out.
+  // The Organisation Administrator (and Root support) always retains access so
+  // a misconfigured directory can never lock the organisation out.
   const bootstrapAdmin = isInitialAdmin(row)
 
   // Any non-Active directory status (Pending, Suspended, Disabled, ...) locks

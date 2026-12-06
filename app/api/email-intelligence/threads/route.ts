@@ -3,11 +3,12 @@ import { db } from '@/lib/db/index'
 import { emailMessages, emailThreads } from '@/lib/db/schema'
 import { badRequest, json, parseInteger, requireActor, serverError } from '@/lib/email-intelligence/api'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/threads — conversation list, permission scoped. */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
 }
 
 /** POST /api/email-intelligence/threads — full message list for one thread. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -92,3 +93,7 @@ export async function POST(request: Request) {
     return serverError('Unable to load the thread.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

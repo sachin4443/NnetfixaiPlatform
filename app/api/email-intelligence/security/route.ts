@@ -7,6 +7,7 @@ import {
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { THREAT_TYPES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * caller's category scope, so a role that cannot read Legal mail also cannot see
  * Legal security alerts.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -140,7 +141,7 @@ export async function GET(request: Request) {
  * Resolve, quarantine, release or mark an alert a false positive. Privileged and
  * fully audited: the before/after state is written to the audit log.
  */
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -191,3 +192,7 @@ export async function PATCH(request: Request) {
     return serverError('Unable to update the security alert.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)

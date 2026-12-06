@@ -7,6 +7,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { indexEmailKnowledge, knowledgeStats, removeEmailKnowledge, searchEmailKnowledge } from '@/lib/email-intelligence/rag-index'
 import { recipientAddresses } from '@/lib/email-intelligence/text'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -17,7 +18,7 @@ export const maxDuration = 300
  * permission-scoped test retrieval so an administrator can verify the index
  * actually returns what a role is allowed to see.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
  * Re-indexes messages into the knowledge layer, or removes one message from it.
  * Restricted to configuration roles because it consumes embedding tokens.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -154,3 +155,7 @@ export async function POST(request: Request) {
     return serverError('Unable to rebuild the email knowledge index.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

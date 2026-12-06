@@ -1,12 +1,12 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { randomBytes } from 'node:crypto'
-import { hashPassword } from 'better-auth/crypto'
 import { isInitialAdmin, requireApiUser, apiAuthError } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
-import { account as accountTable, session as sessionTable, user as userTable, userRightsAuditLog, userRightsDirectoryUsers, userRightsGrants, userRightsMemberGrants, userRightsRoles } from '@/lib/db/schema'
+import { userRightsAuditLog, userRightsDirectoryUsers, userRightsGrants, userRightsMemberGrants, userRightsRoles } from '@/lib/db/schema'
 import { accessCatalog, actionKey, DEFAULT_ROLES, defaultPermissionFor, permissionActions, permissionKeys } from '@/lib/user-rights-catalog'
+import { currentTenant, withTenant } from '@/lib/db/tenant-context'
+import { LoginError, masterUserNames, setOrganizationLoginStatus, upsertOrganizationLogin } from '@/lib/saas/logins'
 
 export const runtime = 'nodejs'
 
@@ -82,16 +82,16 @@ async function getWorkspaceData(userId: string, account: { id: string; name: str
     decision: userRightsMemberGrants.decision,
   }).from(userRightsMemberGrants).where(eq(userRightsMemberGrants.userId, userId))
   // The workspace owner (for a member, that is not the signed-in account).
-  const [ownerRow] = await db.select({ id: userTable.id, name: userTable.name, email: userTable.email }).from(userTable).where(eq(userTable.id, userId)).limit(1)
-  const ownerAccount = ownerRow ?? account
+  const ownerRow = (await masterUserNames([userId])).get(userId)
+  const ownerAccount = ownerRow ? { id: userId, ...ownerRow } : account
   const owner = {
     id: ownerAccount.id,
     name: ownerAccount.name,
     email: ownerAccount.email,
     title: 'Workspace owner',
     department: 'Administration',
-    company: 'MARG Group',
-    role: isInitialAdmin(ownerAccount) ? 'CEO / Platform Owner' : 'Workspace user',
+    company: currentTenant()?.organizationName ?? 'Organisation',
+    role: isInitialAdmin(ownerAccount) ? 'Organisation Administrator' : 'Workspace user',
     status: 'Active' as const,
     mfa: false,
     lastSeen: 'Current session',
@@ -119,7 +119,7 @@ async function getWorkspaceData(userId: string, account: { id: string; name: str
   }
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const account = await requireApiUser(request)
   if (!account) return apiAuthError(request)
 
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const account = await requireApiUser(request)
   if (!account) return apiAuthError(request)
   if (!isInitialAdmin(account)) return NextResponse.json({ error: 'Only the designated super administrator can manage workspace users.' }, { status: 403 })
@@ -210,7 +210,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ user: { ...created, initials: initialsFor(created.name) } }, { status: 201 })
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const account = await requireApiUser(request)
   if (!account) return apiAuthError(request)
   if (!isInitialAdmin(account)) return NextResponse.json({ error: 'Only the designated super administrator can change workspace permissions.' }, { status: 403 })
@@ -319,13 +319,18 @@ async function saveMemberStatus(account: { id: string; email: string }, body: un
   const memberEmail = parsed.data.memberEmail.toLowerCase()
   const member = await findMember(account.id, memberEmail)
   if (!member) return NextResponse.json({ error: 'This user is not in your workspace.' }, { status: 404 })
+  // The login (master database): suspending signs the user out everywhere right away.
+  const organizationId = currentTenant()?.organizationId
+  if (organizationId) {
+    try {
+      await setOrganizationLoginStatus(organizationId, memberEmail, parsed.data.status)
+    } catch (error) {
+      if (error instanceof LoginError) return NextResponse.json({ error: error.message }, { status: error.status })
+      throw error
+    }
+  }
   await db.transaction(async (tx) => {
     await tx.update(userRightsDirectoryUsers).set({ status: parsed.data.status, updatedAt: new Date() }).where(eq(userRightsDirectoryUsers.id, member.id))
-    if (parsed.data.status !== 'Active') {
-      // Sign the user out everywhere right away.
-      const [login] = await tx.select({ id: userTable.id }).from(userTable).where(sql`lower(${userTable.email}) = ${memberEmail}`).limit(1)
-      if (login) await tx.delete(sessionTable).where(eq(sessionTable.userId, login.id))
-    }
     await tx.insert(userRightsAuditLog).values({ userId: account.id, actorEmail: account.email, action: 'user_status_changed', target: memberEmail, detail: { from: member.status, to: parsed.data.status } })
   })
   return NextResponse.json({ status: parsed.data.status })
@@ -338,27 +343,28 @@ async function saveMemberLogin(account: { id: string; email: string }, body: unk
   const parsed = loginSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Enter a password of at least 8 characters.' }, { status: 400 })
   const memberEmail = parsed.data.memberEmail.toLowerCase()
-  if (memberEmail === account.email.toLowerCase()) return NextResponse.json({ error: 'Change your own password with change-admin.bat.' }, { status: 400 })
+  if (memberEmail === account.email.toLowerCase()) return NextResponse.json({ error: 'Change your own password from your profile (Change password).' }, { status: 400 })
   const member = await findMember(account.id, memberEmail)
   if (!member) return NextResponse.json({ error: 'This user is not in your workspace.' }, { status: 404 })
-  const hashed = await hashPassword(parsed.data.password)
-  const created = await db.transaction(async (tx) => {
-    let [login] = await tx.select({ id: userTable.id }).from(userTable).where(sql`lower(${userTable.email}) = ${memberEmail}`).limit(1)
-    const isNew = !login
-    if (!login) {
-      login = { id: randomBytes(24).toString('base64url') }
-      await tx.insert(userTable).values({ id: login.id, name: member.name, email: memberEmail, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
-    }
-    const updated = await tx.update(accountTable).set({ password: hashed, updatedAt: new Date() })
-      .where(and(eq(accountTable.userId, login.id), eq(accountTable.providerId, 'credential'))).returning({ id: accountTable.id })
-    if (updated.length === 0) {
-      await tx.insert(accountTable).values({ id: randomBytes(24).toString('base64url'), accountId: login.id, providerId: 'credential', userId: login.id, password: hashed, createdAt: new Date(), updatedAt: new Date() })
-    }
-    await tx.delete(sessionTable).where(eq(sessionTable.userId, login.id))
+  const organizationId = currentTenant()?.organizationId
+  if (!organizationId) return NextResponse.json({ error: 'No organisation for this request.' }, { status: 409 })
+  let created: boolean
+  try {
+    // Login in the master database, linked to this organisation (checks the plan's user limit).
+    created = (await upsertOrganizationLogin({ organizationId, email: memberEmail, name: member.name, password: parsed.data.password, role: 'Member' })).created
+  } catch (error) {
+    if (error instanceof LoginError) return NextResponse.json({ error: error.message }, { status: error.status })
+    throw error
+  }
+  await db.transaction(async (tx) => {
     await tx.update(userRightsDirectoryUsers).set({ status: 'Active', lastSeen: 'Login ready', updatedAt: new Date() }).where(eq(userRightsDirectoryUsers.id, member.id))
     // The password itself is never stored in the log.
-    await tx.insert(userRightsAuditLog).values({ userId: account.id, actorEmail: account.email, action: isNew ? 'login_created' : 'password_reset', target: memberEmail, detail: null })
-    return isNew
+    await tx.insert(userRightsAuditLog).values({ userId: account.id, actorEmail: account.email, action: created ? 'login_created' : 'password_reset', target: memberEmail, detail: null })
   })
   return NextResponse.json({ created, status: 'Active' }, { status: created ? 201 : 200 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const PATCH = withTenant(handlePATCH)

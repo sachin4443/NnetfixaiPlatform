@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, engineActor, resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { generateDueDiligenceReport, runComplianceEvaluation, runDimensionAnalysis } from '@/lib/property-intelligence/engines'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -14,7 +15,7 @@ const ACTIONS = new Set(['compliance', 'dimensions', 'report'])
  * model: compliance results, the 100 dimension findings and the 25 report
  * sections are all derived from stored records so every conclusion is traceable.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -39,3 +40,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

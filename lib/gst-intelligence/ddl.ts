@@ -1,3 +1,4 @@
+import { oncePerDatabase } from '@/lib/db/tenant-context'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 
@@ -21,7 +22,7 @@ import { db } from '@/lib/db/index'
  * organisation master and property engine already follow.
  */
 
-let ensured: Promise<void> | null = null
+const ensuredFor = new Map<string, Promise<void>>()
 
 /** Tables created in dependency order so every foreign key resolves on first run. */
 const STATEMENTS: ReturnType<typeof sql>[] = [
@@ -1180,8 +1181,8 @@ const STATEMENTS: ReturnType<typeof sql>[] = [
  * module permanently broken.
  */
 export function ensureGstSchema(): Promise<void> {
-  if (!ensured) {
-    ensured = (async () => {
+  {
+    return oncePerDatabase(ensuredFor, async () => {
       // Some tables reference tables declared later in STATEMENTS. Statements that
       // fail only because a referenced relation does not exist yet (42P01) are
       // retried after the others, until a pass makes no progress.
@@ -1202,10 +1203,6 @@ export function ensureGstSchema(): Promise<void> {
         if (deferred.length === pending.length) throw lastError
         pending = deferred
       }
-    })().catch((error) => {
-      ensured = null
-      throw error
     })
   }
-  return ensured
 }

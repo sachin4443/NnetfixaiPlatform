@@ -5,6 +5,7 @@ import { badRequest, json, parseInteger, requireActor, serverError } from '@/lib
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { CONTACT_TYPES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * data, so they are always scoped to the owner and can be filtered by the
  * company they were matched to.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -72,7 +73,7 @@ export async function GET(request: Request) {
 }
 
 /** PATCH /api/email-intelligence/contacts — correct a contact type, link a company, or flag risk. */
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -125,7 +126,7 @@ export async function PATCH(request: Request) {
 }
 
 /** GET a single contact's full communication history. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -158,3 +159,8 @@ export async function POST(request: Request) {
     return serverError('Unable to load the contact history.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)
+export const POST = withTenant(handlePOST)

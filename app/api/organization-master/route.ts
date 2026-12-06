@@ -8,6 +8,7 @@ import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
 import { isOrganizationFilePath } from '@/lib/organization-master-validation'
 import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -273,7 +274,7 @@ async function writeAudit(input: {
   })
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
 
@@ -323,7 +324,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ records })
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
   const body = await readBody(request)
@@ -388,7 +389,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ record }, { status: 201 })
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
   const body = await readBody(request)
@@ -463,7 +464,7 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ record })
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
   const params = new URL(request.url).searchParams
@@ -494,3 +495,9 @@ export async function DELETE(request: Request) {
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)

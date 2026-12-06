@@ -7,6 +7,7 @@ import {
 import { json, parseInteger, requireActor, serverError } from '@/lib/email-intelligence/api'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { DEPARTMENTS, EMAIL_CATEGORIES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * security posture, department load and AI cost. Every aggregate respects the
  * caller's category scope so reports cannot leak restricted correspondence.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -214,3 +215,6 @@ function fill<T extends Record<string, unknown>>(rows: T[], universe: readonly s
     .map((value) => ({ [key]: value, count: 0, total: 0 }) as unknown as T)
   return [...rows, ...zeros]
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

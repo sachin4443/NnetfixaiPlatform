@@ -10,6 +10,7 @@ import { internalDomainsOf, loadCompanyMaster } from '@/lib/email-intelligence/c
 import { loadEnabledRules, loadSenderLists, seedDefaultRules } from '@/lib/email-intelligence/rules-engine'
 import { getSettings } from '@/lib/email-intelligence/audit'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -23,7 +24,7 @@ const MAX_MESSAGES_PER_REQUEST = 250
  * through the full intelligence pipeline. Duplicates are detected by provider
  * Message-ID and by content fingerprint, so re-uploading the same archive is safe.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -206,3 +207,6 @@ export async function POST(request: Request) {
 function parseMboxMessages(text: string): string[] {
   return splitMbox(text)
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

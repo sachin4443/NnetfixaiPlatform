@@ -8,6 +8,7 @@ import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
 import { ragDocumentChunks, ragDocuments } from '@/lib/db/schema'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const runtime = 'nodejs'
 const MAX_BYTES = 4 * 1024 * 1024
@@ -64,7 +65,7 @@ async function extractText(file: File, buffer: Buffer) {
   throw new Error('Unsupported file type. Upload PDF, DOCX, TXT, Markdown or CSV.')
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const userId = await getUserId(request)
   if (!userId) return apiAuthError(request)
   const result = await db
@@ -94,7 +95,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ documents: result, chunk_count: counts?.chunk_count ?? 0 })
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getUserId(request)
   if (!userId) return apiAuthError(request)
   const formData = await request.formData()
@@ -155,3 +156,7 @@ export async function POST(request: Request) {
     }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

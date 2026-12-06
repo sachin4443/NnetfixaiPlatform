@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -27,7 +28,7 @@ async function loadDocument(id: string, ownerUserId: string) {
  * Ownership is enforced per query and the blob is read server-side, so the
  * private storage URL is never exposed to the browser.
  */
-export async function GET(request: NextRequest, context: RouteContext) {
+async function handleGET(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   })
 }
 
-export async function DELETE(request: NextRequest, context: RouteContext) {
+async function handleDELETE(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -84,3 +85,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   return NextResponse.json({ ok: true })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const DELETE = withTenant(handleDELETE)

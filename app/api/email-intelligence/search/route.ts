@@ -7,6 +7,7 @@ import { keywordSearchEmails, searchEmailKnowledge } from '@/lib/email-intellige
 import { planSearch } from '@/lib/email-intelligence/ai-engine'
 import { getSettings } from '@/lib/email-intelligence/audit'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -21,7 +22,7 @@ export const maxDuration = 60
  * Both retrieval paths apply the caller's role-based category allowlist, so
  * semantic search cannot leak mail the user may not read.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -229,3 +230,6 @@ async function respond(
     })),
   })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

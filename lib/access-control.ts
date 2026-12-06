@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { userRightsDirectoryUsers, userRightsGrants, userRightsMemberGrants, userRightsRoles } from '@/lib/db/schema'
+import { currentTenant } from '@/lib/db/tenant-context'
 import { accessCatalog, actionFromKey, decisionAllows, defaultPermissionFor, permissionKeys, type PermissionKey } from '@/lib/user-rights-catalog'
 
 /**
@@ -47,18 +48,34 @@ export async function resolveAccess(user: AccessUser): Promise<AccessContext> {
     can: () => true,
     permissions: () => Object.fromEntries(accessCatalog.map((entry) => [entry.name, [...permissionKeys]])),
   })
-  if (isInitialAdminEmail(email)) return full(user.id)
+  const tenant = currentTenant()
+  const tenantOwner = tenant?.organizationId ? tenant.ownerUserId : null
+  if (tenant?.organizationId) {
+    // Inside an organisation: its Organisation Administrator (owner) and the
+    // Root Administrator in a support session have every right; everyone else
+    // is a member of the owner's workspace.
+    if (!tenantOwner) return { ...full(user.id), active: false, can: () => false, permissions: () => ({}) }
+    if (tenant.rootSupport || user.id === tenantOwner) return full(tenantOwner)
+  } else if (isInitialAdminEmail(email)) {
+    return full(user.id)
+  }
 
   // Membership: the directory row an owner created for this email. Prefer an
   // Active row when the email was added by more than one owner.
   const rows = await db
     .select({ ownerId: userRightsDirectoryUsers.userId, role: userRightsDirectoryUsers.role, status: userRightsDirectoryUsers.status })
     .from(userRightsDirectoryUsers)
-    .where(sql`lower(${userRightsDirectoryUsers.email}) = ${email} AND ${userRightsDirectoryUsers.userId} <> ${user.id}`)
+    .where(tenantOwner
+      ? sql`lower(${userRightsDirectoryUsers.email}) = ${email} AND ${userRightsDirectoryUsers.userId} = ${tenantOwner}`
+      : sql`lower(${userRightsDirectoryUsers.email}) = ${email} AND ${userRightsDirectoryUsers.userId} <> ${user.id}`)
     .orderBy(sql`(lower(${userRightsDirectoryUsers.status}) = 'active') DESC`, userRightsDirectoryUsers.createdAt)
   const membership = rows[0]
-  // Not a member of anyone's workspace: a stand-alone account that owns its own data.
-  if (!membership) return full(user.id)
+  if (!membership) {
+    // In an organisation every login except the owner needs a User Rights entry.
+    if (tenantOwner) return { ...full(user.id), workspaceOwnerId: tenantOwner, isWorkspaceOwner: false, active: false, can: () => false, permissions: () => ({}) }
+    // Outside one (scripts, single-database installs): a stand-alone account that owns its own data.
+    return full(user.id)
+  }
 
   const active = (membership.status ?? '').trim().toLowerCase() === 'active'
   const decisions = new Map<string, boolean>()
@@ -125,6 +142,7 @@ const AREAS: Array<[prefix: string, surface: string]> = [
   ['/api/rag', 'Matter documents'],
   ['/api/email-intelligence', 'Email records'],
   ['/api/executive-dashboard', 'Executive dashboard'],
+  ['/api/integrations', 'Integrations & data sources'],
 ]
 
 /** Requests that only read or analyse, although they use POST / PUT. */
@@ -150,6 +168,8 @@ export function apiRuleFor(method: string, pathname: string): ApiRule {
   if (path === '/api/finance/pdf') return { surface, action: 'print' }
   if (verb !== 'GET' && verb !== 'HEAD') {
     if (READ_ONLY_POSTS.includes(path)) return { surface, action: 'view' }
+    // Test / sync a Tally connection: the route itself requires Import or Manage settings.
+    if (verb === 'POST' && /^\/api\/integrations\/tally\/[^/]+$/.test(path)) return { surface, action: 'view' }
     if (/\/(config|settings|rules|security)(\/|$)/.test(path) || /\/accounts(\/|$)/.test(path)) return { surface, action: 'manage_settings' }
   }
   return { surface, action: METHOD_ACTION[verb] ?? 'view' }

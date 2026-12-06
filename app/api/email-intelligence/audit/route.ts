@@ -4,6 +4,7 @@ import { emailAuditLogs } from '@/lib/db/schema'
 import { badRequest, canManageSecurity, forbidden, json, parseDate, parseInteger, requireActor, serverError } from '@/lib/email-intelligence/api'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { AUDIT_ACTIONS } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic'
  * the log contains actor identities, IP addresses and before/after state, so it
  * is not exposed to general staff.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -72,3 +73,6 @@ export async function GET(request: Request) {
     return serverError('Unable to load the audit trail.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

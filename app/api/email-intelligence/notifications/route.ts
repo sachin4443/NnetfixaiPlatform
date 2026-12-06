@@ -5,6 +5,7 @@ import { badRequest, json, parseBoolean, parseInteger, requireActor, serverError
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { PRIORITY_LEVELS } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * addressed to them; Super Admin / Admin / CEO see the whole workspace queue so
  * they can monitor delivery failures.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -86,7 +87,7 @@ export async function GET(request: Request) {
 }
 
 /** PATCH /api/email-intelligence/notifications — mark read, acknowledge, or retry delivery. */
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -126,3 +127,7 @@ export async function PATCH(request: Request) {
     return serverError('Unable to update the notification.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)

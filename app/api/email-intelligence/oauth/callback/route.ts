@@ -11,6 +11,7 @@ import { forgetCachedToken } from '@/lib/email-intelligence/mail-auth'
 import { authModeFor, exchangeCode } from '@/lib/email-intelligence/oauth'
 import { OAUTH_STATE_COOKIE, verifyOAuthState } from '@/lib/email-intelligence/oauth-state'
 import { presetFor } from '@/lib/email-intelligence/providers'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +30,7 @@ function finish(request: Request, result: { ok: boolean; message: string }) {
  * Verifies state + PKCE, exchanges the code, seals the refresh token in the
  * credential vault, and creates or re-authenticates the mailbox account.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const url = new URL(request.url)
   const providerError = url.searchParams.get('error_description') ?? url.searchParams.get('error')
   if (providerError) return finish(request, { ok: false, message: `The provider declined the sign-in: ${providerError}` })
@@ -134,3 +135,6 @@ export async function GET(request: Request) {
     return finish(request, { ok: false, message: error instanceof Error ? error.message : 'The sign-in could not be completed.' })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

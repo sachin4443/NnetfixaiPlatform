@@ -9,6 +9,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { knowledgeStats } from '@/lib/email-intelligence/rag-index'
 import { notificationStats } from '@/lib/email-intelligence/notifications'
 import { DEPARTMENTS, EMAIL_CATEGORIES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,7 @@ export const dynamic = 'force-dynamic'
  * the same permission-scoped message set the list route uses, so the numbers on
  * the dashboard always match what the user can actually open.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -226,3 +227,6 @@ function fillMissing<T extends Record<string, unknown>>(rows: T[], universe: rea
     .map((value) => ({ [key]: value, count: 0 }) as unknown as T)
   return [...rows, ...missing]
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

@@ -5,6 +5,7 @@ import { badRequest, canConfigure, forbidden, json, readJson, requireActor, serv
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { N8N_EVENTS, N8N_EVENT_IDS, generateSigningSecret, loadN8nConfig, sealSecret, webhookUrlOf } from '@/lib/email-intelligence/n8n'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +16,7 @@ function callbackUrlOf(request: Request, ownerUserId: string) {
 }
 
 /** GET /api/email-intelligence/n8n — configuration (secret never returned) plus recent runs. */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -51,7 +52,7 @@ type PutBody = { enabled?: boolean; baseUrl?: string; webhookPath?: string; even
  * PUT /api/email-intelligence/n8n — saves the endpoint. A signing secret is
  * generated on first save or on rotation and returned exactly once.
  */
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -103,3 +104,7 @@ export async function PUT(request: Request) {
     return serverError('Unable to save the n8n configuration.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PUT = withTenant(handlePUT)

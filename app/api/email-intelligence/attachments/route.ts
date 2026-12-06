@@ -8,6 +8,7 @@ import { scanAttachment } from '@/lib/email-intelligence/security-scan'
 import { indexEmailKnowledge } from '@/lib/email-intelligence/rag-index'
 import { getSettings } from '@/lib/email-intelligence/audit'
 import { recipientAddresses } from '@/lib/email-intelligence/text'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -18,7 +19,7 @@ export const maxDuration = 120
  * Scoped by the parent message's category so the attachment list cannot become a
  * side channel around role-based access.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -113,7 +114,7 @@ export async function GET(request: Request) {
  * re-indexes the parent message so the knowledge layer picks it up.
  * Attachment bytes are never executed — only hashed, type-validated and scanned.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
@@ -181,3 +182,7 @@ export async function POST(request: Request) {
     return serverError('Unable to scan the attachment.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

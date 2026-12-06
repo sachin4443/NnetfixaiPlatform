@@ -6,6 +6,7 @@ import { emailActionItems, emailDrafts, emailMessages, emailWorkflowRuns } from 
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { N8N_CALLBACK_ACTIONS, loadN8nConfig, openSecret, verifySignature, type N8nCallbackAction } from '@/lib/email-intelligence/n8n'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,7 +38,7 @@ const str = (value: unknown, max: number) => (typeof value === 'string' ? value.
  * classify a message, create a task, or propose a reply draft. Nothing here
  * sends email — drafts wait for human approval in the Replies view.
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const owner = new URL(request.url).searchParams.get('owner')
   if (!owner) return reject(400, 'Missing owner.')
   const raw = await request.text()
@@ -130,3 +131,6 @@ export async function POST(request: Request) {
     return reject(500, 'The callback could not be applied.')
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

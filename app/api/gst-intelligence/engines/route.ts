@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, engineActor, resolveGstActor } from '@/lib/gst-intelligence/api-context'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
 import { GST_SURFACES, runSurface, type GstSurface } from '@/lib/gst-intelligence/engines'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -14,7 +15,7 @@ export const maxDuration = 60
  * `?surface=`. The engines are deterministic and read only the caller's own
  * rows, so a view never computes a statutory number in the browser.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolveGstActor(request)
   if (!actor) return apiAuthError(request)
 
@@ -40,3 +41,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

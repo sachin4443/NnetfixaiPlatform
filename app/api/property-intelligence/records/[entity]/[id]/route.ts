@@ -5,12 +5,13 @@ import { deleteRecord, getRecord, updateRecord } from '@/lib/property-intelligen
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { getEntity } from '@/lib/property-intelligence/registry'
 import { errorResponse } from '../../../records/route'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 type RouteContext = { params: Promise<{ entity: string; id: string }> }
 
-export async function GET(request: NextRequest, context: RouteContext) {
+async function handleGET(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function PATCH(request: NextRequest, context: RouteContext) {
+async function handlePATCH(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -43,7 +44,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function DELETE(request: NextRequest, context: RouteContext) {
+async function handleDELETE(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
   if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
@@ -57,3 +58,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return errorResponse(error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)

@@ -3,7 +3,7 @@ import { activeGroupId } from '@/lib/groups/business-groups'
 import { NextResponse } from 'next/server'
 import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { db } from '@/lib/db/index'
+import { db, pool } from '@/lib/db/index'
 import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterRecords, organizationMasterSectionTables } from '@/lib/db/schema'
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
@@ -55,7 +55,7 @@ const companySchema = z.object({
   country: requiredText(100),
 })
 
-const companyRequestSchema = z.object({ resource: z.literal('companies'), data: z.unknown() })
+const companyRequestSchema = z.object({ resource: z.literal('companies'), data: z.unknown(), businessGroupId: z.string().uuid().nullable().optional() })
 const recordRequestSchema = z.object({
   resource: z.literal('records'),
   organizationId: z.string().uuid(),
@@ -275,6 +275,15 @@ async function writeAudit(input: {
   })
 }
 
+/** Business group for a new company: the one picked on the page (if it is this workspace's), else the one at the top. */
+async function chosenGroup(request: Request, owner: string, picked: string | null | undefined) {
+  if (picked) {
+    const { rows } = await pool.query('SELECT id FROM business_groups WHERE id = $1 AND owner_user_id = $2', [picked, owner])
+    if (rows.length) return picked
+  }
+  return activeGroupId(request, owner)
+}
+
 async function handleGET(request: Request) {
   const user = await requireApiUser(request)
   if (!user) return apiAuthError(request)
@@ -345,7 +354,7 @@ async function handlePOST(request: Request) {
     if (!group) return jsonError('Choose a group company from your group master.', 400)
     try {
       const company = await db.transaction(async (tx) => {
-        const [created] = await tx.insert(organizationMasterCompanies).values({ ...values, groupCode: group.groupCode ?? group.companyId, businessGroupId: await activeGroupId(request, user.id), ownerUserId: user.id }).returning()
+        const [created] = await tx.insert(organizationMasterCompanies).values({ ...values, groupCode: group.groupCode ?? group.companyId, businessGroupId: await chosenGroup(request, user.id, companyRequest.data.businessGroupId), ownerUserId: user.id }).returning()
         await writeAudit({ ownerUserId: user.id, organizationId: created.id, sectionKey: 'profile', recordId: created.id, action: 'created', summary: `Created organisation ${created.legalName} under group company ${group.companyName} (${group.groupCode ?? group.companyId}).`, actorEmail: user.email, afterData: created }, tx)
         return created
       })

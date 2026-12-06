@@ -7,10 +7,14 @@ type Group = { id: string; name: string; companies: number }
 const COOKIE = 'nf_group'
 
 /** Group chosen for the whole portal; every company list and dropdown follows it. */
-export function setActiveGroup(id: string | null) {
+export const GROUP_CHANGE_EVENT = 'nf-group-change'
+
+export function setActiveGroup(id: string | null, options: { announce?: boolean } = {}) {
   document.cookie = id
     ? `${COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`
     : `${COOKIE}=; path=/; max-age=0; samesite=lax`
+  // Pages that change the group without a reload tell the header selector.
+  if (options.announce) window.dispatchEvent(new CustomEvent(GROUP_CHANGE_EVENT, { detail: id ?? '' }))
 }
 
 /**
@@ -23,7 +27,7 @@ export function GroupSwitcher({ fallback }: { fallback: string }) {
 
   useEffect(() => {
     let alive = true
-    fetch('/api/business-groups', { cache: 'no-store' })
+    const load = () => fetch('/api/business-groups', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!alive || !data) return
@@ -33,7 +37,11 @@ export function GroupSwitcher({ fallback }: { fallback: string }) {
         if (!data.active && document.cookie.includes(`${COOKIE}=`)) setActiveGroup(null)
       })
       .catch(() => undefined)
-    return () => { alive = false }
+    void load()
+    // A page changed the group: show it at once, then reload the list (it may be a new group).
+    const follow = (event: Event) => { setActive(String((event as CustomEvent).detail ?? '')); void load() }
+    window.addEventListener(GROUP_CHANGE_EVENT, follow)
+    return () => { alive = false; window.removeEventListener(GROUP_CHANGE_EVENT, follow) }
   }, [])
 
   if (!groups || !groups.length) return <span className="truncate">{fallback}</span>

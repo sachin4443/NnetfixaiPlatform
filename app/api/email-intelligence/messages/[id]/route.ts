@@ -12,6 +12,7 @@ import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { FOLDERS } from '@/lib/email-intelligence/constants'
 import { removeEmailKnowledge } from '@/lib/email-intelligence/rag-index'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,8 +32,8 @@ async function loadMessage(ownerUserId: string, id: string) {
 }
 
 /** GET /api/email-intelligence/messages/:id — full intelligence record. */
-export async function GET(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleGET(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -91,8 +92,8 @@ export async function GET(request: Request, { params }: Params) {
 }
 
 /** PATCH /api/email-intelligence/messages/:id — folder, star, read, labels, legal hold. */
-export async function PATCH(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePATCH(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -146,8 +147,8 @@ export async function PATCH(request: Request, { params }: Params) {
  * Soft delete by default. A message under legal hold cannot be deleted at all.
  * Hard delete removes the knowledge chunks and audit-trails the action.
  */
-export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleDELETE(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -196,8 +197,8 @@ export async function DELETE(request: Request, { params }: Params) {
 }
 
 /** POST /api/email-intelligence/messages/:id — reprocess through the pipeline. */
-export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePOST(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -246,3 +247,9 @@ export async function POST(request: Request, { params }: Params) {
     return serverError('Unable to reprocess the email.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)
+export const POST = withTenant(handlePOST)

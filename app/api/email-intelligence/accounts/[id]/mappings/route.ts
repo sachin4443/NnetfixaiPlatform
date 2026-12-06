@@ -7,6 +7,7 @@ import {
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { ACCESS_POLICIES, DEPARTMENTS } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,8 +18,8 @@ type Params = { params: Promise<{ id: string }> }
  * Lists the companies this mailbox is explicitly mapped to, with the companies
  * available to map so the editor can render one request's worth of options.
  */
-export async function GET(_request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleGET(_request: Request, { params }: Params) {
+  const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -76,8 +77,8 @@ export async function GET(_request: Request, { params }: Params) {
  * the same company updates the department and access policy instead of creating
  * a duplicate row.
  */
-export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePOST(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may map a mailbox to a company.')
@@ -156,8 +157,8 @@ export async function POST(request: Request, { params }: Params) {
 }
 
 /** DELETE /api/email-intelligence/accounts/:id/mappings?companyId=… — removes one mapping. */
-export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleDELETE(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may remove a mailbox company mapping.')
@@ -195,3 +196,8 @@ export async function DELETE(request: Request, { params }: Params) {
     return serverError('Unable to remove the mailbox company mapping.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const DELETE = withTenant(handleDELETE)

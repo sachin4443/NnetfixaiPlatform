@@ -7,7 +7,8 @@ import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterComp
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
 import { isOrganizationFilePath } from '@/lib/organization-master-validation'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -273,9 +274,9 @@ async function writeAudit(input: {
   })
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
 
   const params = new URL(request.url).searchParams
   const resource = params.get('resource') ?? 'companies'
@@ -323,10 +324,9 @@ export async function GET(request: Request) {
   return NextResponse.json({ records })
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await readBody(request)
   await ensureGroupCompanyLink()
   const companyRequest = companyRequestSchema.safeParse(body)
@@ -389,10 +389,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ record }, { status: 201 })
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await readBody(request)
   await ensureGroupCompanyLink()
   const companyRequest = companyMutationSchema.safeParse(body)
@@ -465,10 +464,9 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ record })
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const params = new URL(request.url).searchParams
   const parsed = deleteRequestSchema.safeParse({ resource: params.get('resource'), id: params.get('id'), organizationId: params.get('organizationId'), section: params.get('section') })
   if (!parsed.success) return jsonError('A valid record, organization and tab are required.', 400)
@@ -497,3 +495,9 @@ export async function DELETE(request: Request) {
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)

@@ -5,6 +5,7 @@ import { badRequest, json, parseBoolean, parseDate, parseInteger, requireActor, 
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { FOLDERS } from '@/lib/email-intelligence/constants'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,8 +15,8 @@ export const dynamic = 'force-dynamic'
  * caller's directory role is applied to every query, so a Finance Manager can
  * never page into Legal or HR mail even by crafting query parameters.
  */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -125,8 +126,8 @@ export async function GET(request: Request) {
 }
 
 /** POST /api/email-intelligence/messages — manual single-message ingestion. */
-export async function POST(request: Request) {
-  const context = await requireActor()
+async function handlePOST(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {
@@ -159,3 +160,7 @@ export async function POST(request: Request) {
     return serverError('Unable to ingest the message.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

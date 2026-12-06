@@ -8,6 +8,7 @@ import { draftReply, editDraft, REPLY_TONES, type ReplyEditAction, type ReplyTon
 import { searchEmailKnowledge } from '@/lib/email-intelligence/rag-index'
 import { previewOf } from '@/lib/email-intelligence/text'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -25,8 +26,8 @@ const EDIT_ACTIONS: ReplyEditAction[] = [
  * history, the counterparty's communication history and permission-scoped RAG
  * context. Any other `action` edits an existing draft.
  */
-export async function POST(request: Request) {
-  const context = await requireActor()
+async function handlePOST(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -197,8 +198,8 @@ export async function POST(request: Request) {
 }
 
 /** GET /api/email-intelligence/reply?messageId=... — existing drafts for a message. */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {
@@ -214,3 +215,7 @@ export async function GET(request: Request) {
     return serverError('Unable to load drafts.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)
+export const GET = withTenant(handleGET)

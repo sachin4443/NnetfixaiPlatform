@@ -1,8 +1,10 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, resolveGstActor } from '@/lib/gst-intelligence/api-context'
 import { createRecord, GstRecordError, listRecords } from '@/lib/gst-intelligence/crud'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
 import { getEntity } from '@/lib/gst-intelligence/registry'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,9 +16,9 @@ export const dynamic = 'force-dynamic'
  * route serves all 60-odd entities, so a newly declared entity is immediately
  * readable and writable without new code.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolveGstActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
 
   await ensureGstSchema()
 
@@ -46,9 +48,9 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolveGstActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
 
   await ensureGstSchema()
 
@@ -81,3 +83,7 @@ export function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : 'Unexpected error'
   return NextResponse.json({ error: message }, { status: 500 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { hashPassword } from 'better-auth/crypto'
-import { loadEnv, requireDatabaseUrl } from './_env.mjs'
+import { authDatabaseUrl, loadEnv } from './_env.mjs'
 
 const ENV_FILE = '.env.local'
 const MIN_PASSWORD_LENGTH = 8
@@ -38,12 +38,16 @@ if (password.length < MIN_PASSWORD_LENGTH) {
 }
 const fromEmail = String(args.from ?? process.env.INITIAL_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL ?? '').trim().toLowerCase()
 
-const pool = new pg.Pool({ connectionString: requireDatabaseUrl() })
+// Logins live in SaaS_MasterDB after `pnpm saas:bootstrap` (else in DATABASE_URL).
+const authDb = await authDatabaseUrl(pg)
+const pool = new pg.Pool({ connectionString: authDb.url })
 const client = await pool.connect()
 let exitCode = 0
 try {
   await client.query('BEGIN')
-  const { rows: users } = await client.query('SELECT id, email FROM public."user" ORDER BY "createdAt"')
+  const { rows: users } = await client.query(authDb.master
+    ? 'SELECT id, email FROM public."user" WHERE NOT "isRootAdmin" ORDER BY "createdAt"'
+    : 'SELECT id, email FROM public."user" ORDER BY "createdAt"')
   let admin = fromEmail ? users.find((u) => u.email.toLowerCase() === fromEmail) : undefined
   if (!admin) admin = users.find((u) => u.email.toLowerCase() === newEmail)
   if (!admin && users.length === 1) admin = users[0]
@@ -52,7 +56,8 @@ try {
       `Admin account "${fromEmail || '(not set)'}" not found. Pass --from=<current admin email>. Accounts: ${users.map((u) => u.email).join(', ') || 'none'}`,
     )
   }
-  const clash = users.find((u) => u.email.toLowerCase() === newEmail && u.id !== admin.id)
+  const { rows: everyone } = await client.query('SELECT id, email FROM public."user"')
+  const clash = everyone.find((u) => u.email.toLowerCase() === newEmail && u.id !== admin.id)
   if (clash) throw new Error(`Another account already uses ${newEmail}. Nothing changed.`)
 
   await client.query('UPDATE public."user" SET email = $1, "emailVerified" = true, "updatedAt" = now() WHERE id = $2', [newEmail, admin.id])

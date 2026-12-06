@@ -10,6 +10,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { buildAuthorizeUrl, createPkcePair, oauthStatus, redirectUriFor, type OAuthProvider } from '@/lib/email-intelligence/oauth'
 import { OAUTH_STATE_COOKIE, type OAuthStatePayload } from '@/lib/email-intelligence/oauth-state'
 import { presetFor } from '@/lib/email-intelligence/providers'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,8 +21,8 @@ export const dynamic = 'force-dynamic'
  * Seals the PKCE verifier and CSRF state into a short-lived HttpOnly cookie and
  * redirects to the provider consent screen.
  */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may connect a mailbox.')
@@ -79,3 +80,6 @@ export async function GET(request: Request) {
     return serverError('Unable to start the OAuth sign-in.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

@@ -8,6 +8,7 @@ import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { deleteCredential, storeCredential, vaultStatus } from '@/lib/email-intelligence/credentials'
 import { ACCESS_POLICIES, CONNECTION_STATUSES, EMAIL_PROVIDERS, SYNC_STATUSES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,8 +48,8 @@ const PUBLIC_COLUMNS = {
 }
 
 /** GET /api/email-intelligence/accounts/:id — account detail plus per-account stats. */
-export async function GET(_request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleGET(_request: Request, { params }: Params) {
+  const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -131,8 +132,8 @@ export async function GET(_request: Request, { params }: Params) {
  * Updates connection settings. Supplying `password` re-seals the credential in
  * the vault; the value is never persisted to the database or the audit trail.
  */
-export async function PATCH(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePATCH(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may change a mailbox connection.')
@@ -241,8 +242,8 @@ export async function PATCH(request: Request, { params }: Params) {
  * removes ingested mail, derived intelligence and knowledge chunks; without it
  * history survives so a re-connection does not lose the archive.
  */
-export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handleDELETE(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may disconnect a mailbox.')
@@ -298,3 +299,8 @@ export async function DELETE(request: Request, { params }: Params) {
     return serverError('Unable to disconnect the mailbox.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)

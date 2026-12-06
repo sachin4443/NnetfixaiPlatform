@@ -1,21 +1,22 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sql } from '@/lib/db'
-import { canManageOrgData, requireApiUser } from '@/lib/require-api-user'
+import { canManageOrgData, requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const companySchema = z.object({
   legalName: z.string().trim().min(2), tradeName: z.string().trim().optional(), cin: z.string().trim().min(5), pan: z.string().trim().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/), tan: z.string().trim().optional(), gstin: z.string().trim().regex(/^[0-9A-Z]{15}$/), pf: z.string().trim().optional(), esi: z.string().trim().optional(), website: z.string().trim().max(500).refine((value) => !value || (/^https?:\/\//i.test(value) && URL.canParse(value)), 'Use a valid http or https website URL.'), email: z.string().trim().email(), phone: z.string().trim().min(7), address: z.string().trim().min(5), branchAddress: z.string().trim().optional(),
 })
 
-export async function GET(request: Request) {
-  if (!(await requireApiUser(request))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+async function handleGET(request: Request) {
+  if (!(await requireApiUser(request))) return apiAuthError(request)
   const rows = await sql`SELECT * FROM companies ORDER BY legal_name ASC`
   return NextResponse.json(rows)
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const account = await requireApiUser(request)
-  if (!account) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!account) return apiAuthError(request)
   if (!(await canManageOrgData(account))) return NextResponse.json({ error: 'Your role does not permit managing company records.' }, { status: 403 })
   const body = await request.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })
@@ -30,3 +31,7 @@ export async function POST(request: Request) {
   `
   return NextResponse.json(rows[0], { status: 201 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

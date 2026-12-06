@@ -8,6 +8,7 @@ import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { seedDefaultRules } from '@/lib/email-intelligence/rules-engine'
 import { DEPARTMENTS, EMAIL_CATEGORIES, PRIORITY_LEVELS, RULE_TYPES } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ const ACTION_TOKENS = [
 ]
 
 /** GET /api/email-intelligence/rules — automation rules plus the vocabularies the editor needs. */
-export async function GET() {
+async function handleGET() {
   const context = await requireActor()
   if (!context.ok) return context.response
   try {
@@ -129,8 +130,8 @@ function validateRule(body: Record<string, unknown>, partial: boolean, existingO
 }
 
 /** POST /api/email-intelligence/rules — create a rule, or seed the defaults on demand. */
-export async function POST(request: Request) {
-  const context = await requireActor()
+async function handlePOST(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage automation rules.')
@@ -186,8 +187,8 @@ export async function POST(request: Request) {
 }
 
 /** PATCH /api/email-intelligence/rules — update or delete a rule. */
-export async function PATCH(request: Request) {
-  const context = await requireActor()
+async function handlePATCH(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage automation rules.')
@@ -230,3 +231,8 @@ export async function PATCH(request: Request) {
     return serverError('Unable to update the automation rule.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const PATCH = withTenant(handlePATCH)

@@ -1,4 +1,5 @@
 'use client'
+import { Can } from '@/components/permissions-provider'
 
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
@@ -406,7 +407,7 @@ export function RecordGrid({ entities, companyId, propertyId, lookups, onNotice 
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => setEditing(row)} aria-label={`Edit ${entity.singular}`} className="rounded-md p-1.5 text-slate-400 transition hover:bg-cyan-50 hover:text-primary"><Pencil className="size-3.5" /></button>
                           {!entity.readOnly && !entity.systemManaged && (
-                            <button onClick={() => setConfirmDelete(row)} aria-label={`Delete ${entity.singular}`} className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-3.5" /></button>
+                            <Can surface="Property records" action="delete"><button onClick={() => setConfirmDelete(row)} aria-label={`Delete ${entity.singular}`} className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-3.5" /></button></Can>
                           )}
                         </div>
                       </td>

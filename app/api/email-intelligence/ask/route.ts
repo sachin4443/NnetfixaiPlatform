@@ -7,6 +7,7 @@ import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { searchEmailKnowledge } from '@/lib/email-intelligence/rag-index'
 import { answerFromEmails } from '@/lib/email-intelligence/ai-engine'
 import { AI_RATE_RULES, checkRateLimit, rateLimitResponse } from '@/lib/email-intelligence/rate-limit'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -17,8 +18,8 @@ export const maxDuration = 120
  * permission-scoped before generation, and every answer carries the message IDs
  * it was built from so a reviewer can open the source and verify the claim.
  */
-export async function POST(request: Request) {
-  const context = await requireActor()
+async function handlePOST(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -118,3 +119,6 @@ export async function POST(request: Request) {
     return serverError('Unable to answer from the email knowledge base.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

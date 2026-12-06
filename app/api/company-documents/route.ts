@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sql } from '@/lib/db'
-import { canManageOrgData, requireApiUser } from '@/lib/require-api-user'
+import { canManageOrgData, requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const documentSchema = z.object({
   companyId: z.string().uuid().optional(),
@@ -13,9 +14,9 @@ const documentSchema = z.object({
   notes: z.string().max(5000).optional(),
 })
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const account = await requireApiUser(request)
-  if (!account) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!account) return apiAuthError(request)
   if (!(await canManageOrgData(account))) return NextResponse.json({ error: 'Your role does not permit managing company documents.' }, { status: 403 })
   const body = await request.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })
@@ -34,3 +35,6 @@ export async function POST(request: Request) {
   const result = await sql`INSERT INTO company_documents (company_id, title, related_to, file_name, file_url, notes, document_type) VALUES (${company[0]?.id ?? null}, ${data.title}, ${data.relatedTo}, ${data.fileName}, ${data.fileUrl || null}, ${data.notes ?? null}, 'Additional organisation document') RETURNING *`
   return NextResponse.json(result[0], { status: 201 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

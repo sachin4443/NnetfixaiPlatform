@@ -1,8 +1,10 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { listRecords } from '@/lib/property-intelligence/crud'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { getEntity } from '@/lib/property-intelligence/registry'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,9 +15,9 @@ function csvCell(value: unknown): string {
 }
 
 /** Downloads the full record set of one entity as CSV, honouring the same scope and filters as the grid. */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const searchParams = request.nextUrl.searchParams
@@ -53,3 +55,6 @@ export async function GET(request: NextRequest) {
     },
   })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

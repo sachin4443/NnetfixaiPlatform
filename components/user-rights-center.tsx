@@ -31,8 +31,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import useSWR from "swr"
-import { accessCatalog, defaultPermissionFor, menuCatalog, moduleCatalog, permissionActions } from "@/lib/user-rights-catalog"
-import type { PermissionAction, PermissionState } from "@/lib/user-rights-catalog"
+import { accessCatalog, actionKey, defaultPermissionFor, menuCatalog, moduleCatalog, permissionActions } from "@/lib/user-rights-catalog"
+import type { PermissionAction, PermissionState, UserDecision } from "@/lib/user-rights-catalog"
 
 type UserRecord = {
   id: string
@@ -50,7 +50,9 @@ type UserRecord = {
 
 type AccessRole = { id: string; name: string; category: string; scope: string; users: number; permissions: number; description: string; initials: string; tone: string }
 type GrantRecord = { roleId: string; roleName: string; accessSurface: string; surfaceType: "Menu" | "Module"; permission: string; decision: PermissionState }
-type RightsData = { users: UserRecord[]; roles: AccessRole[]; grants: GrantRecord[]; isAdmin: boolean }
+type MemberGrant = { memberEmail: string; accessSurface: string; permission: string; decision: "Allow" | "Deny" }
+type AuditRecord = { id: string; actorEmail: string; action: string; target: string; createdAt: string }
+type RightsData = { users: UserRecord[]; roles: AccessRole[]; grants: GrantRecord[]; memberGrants: MemberGrant[]; audit: AuditRecord[]; isAdmin: boolean }
 
 const fetchRights = async (url: string): Promise<RightsData> => {
   const response = await fetch(url, { cache: "no-store" })
@@ -59,15 +61,9 @@ const fetchRights = async (url: string): Promise<RightsData> => {
 }
 
 const matrixKey = (role: string, surface: string, permission: string) => `${role}:${surface}:${permission}`
-const permissionKey = (action: PermissionAction) => action.toLowerCase()
-const permissionCaption = (action: PermissionAction) => action === "Approve" ? "Print / Download" : action
+const permissionKey = (action: PermissionAction) => actionKey(action)
+const permissionCaption = (action: PermissionAction) => action
 
-const auditEvents = [
-  { actor: "Ananya Shah", action: "Role assigned", target: "Kavita Raman → Legal Team", time: "Today, 9:42 AM", result: "Approved", icon: UsersRound },
-  { actor: "Policy engine", action: "Access denied", target: "Financial records · NX-1019", time: "Today, 9:16 AM", result: "Denied", icon: LockKeyhole },
-  { actor: "Rohan Mehta", action: "Access review completed", target: "Finance Team · Q4 review", time: "Yesterday, 4:05 PM", result: "Certified", icon: BadgeCheck },
-  { actor: "Ananya Shah", action: "MFA requirement updated", target: "Privileged accounts", time: "Yesterday, 2:31 PM", result: "Approved", icon: ShieldCheck },
-]
 
 const navigation = ["Overview", "Users", "Roles & permissions", "Access policies", "Audit trail"] as const
 type Section = (typeof navigation)[number]
@@ -142,7 +138,7 @@ export function UserRightsCenter({ onAction }: { onAction: (message: string) => 
       }
       setMatrixDraft({})
       await mutate()
-      onAction("Role permissions saved to Neon for this workspace.")
+      onAction("Role permissions saved. They apply to every user with this role (unless a user has their own Allow / Deny).")
     } catch {
       onAction("Unable to save permissions. Check the connection and retry.")
     } finally {
@@ -185,7 +181,7 @@ export function UserRightsCenter({ onAction }: { onAction: (message: string) => 
       setSection("Users")
       setSelectedUser(null)
       setInviteOpen(false)
-      onAction("Pending user saved in Neon. No invitation email or sign-in account was created.")
+      onAction("User saved as Pending. Open the user and set a password to create their login and activate them.")
       return true
     } catch {
       onAction("Unable to save the directory record. Check the connection and retry.")
@@ -214,7 +210,7 @@ export function UserRightsCenter({ onAction }: { onAction: (message: string) => 
       </div>
 
       <div role="note" className="flex flex-col gap-2 rounded-xl border border-sky-200/70 bg-sky-50/70 px-4 py-3 text-sm text-sky-950 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5"><CircleHelp className="mt-0.5 size-4 shrink-0 text-sky-700" /><span><strong className="font-semibold">{isAdmin ? "Super administrator access." : "View-only access."}</strong> Privileged identity is matched to INITIAL_ADMIN_EMAIL. Organization data and rights remain scoped to each signed-in account; server APIs reject writes from other accounts.</span></div>
+        <div className="flex items-start gap-2.5"><CircleHelp className="mt-0.5 size-4 shrink-0 text-sky-700" /><span><strong className="font-semibold">{isAdmin ? "Super administrator access." : "View-only access."}</strong> Users you add work on this workspace&apos;s data with only the rights you give them: View, Add, Edit, Delete, Approve, Export, Import, Print and Manage settings, per role or per user.</span></div>
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-1 text-[11px] font-medium text-sky-800"><span className={`size-1.5 rounded-full ${error ? "bg-rose-500" : "bg-emerald-500"}`} />{error ? "Connection issue" : isLoading ? "Loading" : "Connected"}</span>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">Workspace data could not be loaded. Refresh the page to retry.</p>}
@@ -234,15 +230,15 @@ export function UserRightsCenter({ onAction }: { onAction: (message: string) => 
             </button>
           ))}
         </div>
-        <div className="pb-2 text-xs text-muted-foreground">{isLoading ? "Loading" : "Live"} <span className="mx-1.5 text-border">·</span> Neon PostgreSQL</div>
+        <div className="pb-2 text-xs text-muted-foreground">{isLoading ? "Loading" : "Live"} <span className="mx-1.5 text-border">·</span> PostgreSQL</div>
       </div>
 
       {section === "Overview" && <OverviewSection users={users} roles={accessRoles} onNavigate={setSection} onAction={showPlaceholderNotice} />}
-      {section === "Users" && <UsersSection users={filteredUsers} roles={accessRoles} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} roleFilter={roleFilter} setRoleFilter={setRoleFilter} selectedUser={selectedUser} setSelectedUser={setSelectedUser} onInvite={() => setInviteOpen(true)} onAction={showPlaceholderNotice} editable={isAdmin} />}
+      {section === "Users" && <UsersSection ownerId={users[0]?.id ?? ""} savedMatrix={savedMatrix} memberGrants={data?.memberGrants ?? []} onSaved={async () => { await mutate() }} users={filteredUsers} roles={accessRoles} search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} roleFilter={roleFilter} setRoleFilter={setRoleFilter} selectedUser={selectedUser} setSelectedUser={setSelectedUser} onInvite={() => setInviteOpen(true)} onAction={showPlaceholderNotice} editable={isAdmin} />}
       {section === "Roles & permissions" && <RolesSection roles={accessRoles} selectedRole={selectedRole} setSelectedRole={setSelectedRole} matrixDraft={matrixDraft} savedMatrix={savedMatrix} onCycle={cyclePermission} onSave={savePermissionChanges} saving={savingGrants} onAction={showPlaceholderNotice} onCreateRole={() => setRoleDialogOpen(true)} onGrantAllRights={grantAllRights} editable={isAdmin} />}
       {section === "Access policies" && <PoliciesSection states={policyStates} setStates={setPolicyStates} onAction={showPlaceholderNotice} />}
-      {section === "Audit trail" && <AuditSection onAction={showPlaceholderNotice} />}
-      {section === "Overview" && <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground"><span className="flex items-center gap-2"><LockKeyhole className="size-4 text-primary" /> Directory and role grants are owner-scoped on the server.</span><button type="button" onClick={() => onAction("Role grants are stored, but are not yet enforced for invited accounts or every application module.")} className="font-medium text-primary hover:underline">View permission status <ArrowRight className="ml-1 inline size-3.5" /></button></div>}
+      {section === "Audit trail" && <AuditSection events={data?.audit ?? []} />}
+      {section === "Overview" && <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground"><span className="flex items-center gap-2"><LockKeyhole className="size-4 text-primary" /> Rights are checked on the server for every request: role rights, then each user's own Allow / Deny.</span><button type="button" onClick={() => setSection("Users")} className="font-medium text-primary hover:underline">Set rights for a user <ArrowRight className="ml-1 inline size-3.5" /></button></div>}
     </div>
     <UserInviteDialog open={inviteOpen} users={users} roles={accessRoles} onClose={() => setInviteOpen(false)} onAdd={addUser} />
     <CreateRoleDialog open={roleDialogOpen} onClose={() => setRoleDialogOpen(false)} onCreate={addRole} />
@@ -443,9 +439,9 @@ function OverviewSection({ users, roles, onNavigate, onAction }: { users: UserRe
       <section className="rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold text-foreground">Workspace status</h2><p className="mt-1 text-xs text-muted-foreground">Current identity and access setup</p></div><span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Protected</span></div>
         <div className="flex flex-col gap-1 p-2">
-          <AttentionItem title="Pending directory profiles" detail="No invite email or account provisioning is configured." tone="amber" onClick={() => onNavigate("Users")} />
+          <AttentionItem title="Pending directory profiles" detail="Open a user and set a password to create their login." tone="amber" onClick={() => onNavigate("Users")} />
           <AttentionItem title="Multi-factor authentication" detail="Not enabled for this email/password setup." tone="rose" onClick={() => onAction("MFA is not configured for this workspace yet.")} />
-          <AttentionItem title="Permission enforcement" detail="Role grants are saved but not applied to invited accounts." tone="blue" onClick={() => onAction("Stored grants are currently managed in this console; application-wide enforcement is a separate integration step.")} />
+          <AttentionItem title="Permission enforcement" detail="Role and per-user rights are enforced by the server APIs." tone="blue" onClick={() => onNavigate("Users")} />
         </div>
         <div className="border-t border-border px-5 py-3"><button type="button" onClick={() => onNavigate("Audit trail")} className="text-xs font-medium text-primary hover:underline">Review audit status <ArrowRight className="ml-1 inline size-3.5" /></button></div>
       </section>
@@ -462,7 +458,7 @@ function AttentionItem({ title, detail, tone, onClick }: { title: string; detail
   return <button type="button" onClick={onClick} className="flex items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/70"><span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${toneClass}`}><Shield className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-foreground">{title}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{detail}</span></span><ArrowRight className="size-4 shrink-0 text-muted-foreground" /></button>
 }
 
-function UsersSection({ users, roles, search, setSearch, statusFilter, setStatusFilter, roleFilter, setRoleFilter, selectedUser, setSelectedUser, onInvite, onAction, editable }: { users: UserRecord[]; roles: AccessRole[]; search: string; setSearch: (value: string) => void; statusFilter: string; setStatusFilter: (value: string) => void; roleFilter: string; setRoleFilter: (value: string) => void; selectedUser: UserRecord | null; setSelectedUser: (user: UserRecord | null) => void; onInvite: () => void; onAction: (action: string) => void; editable: boolean }) {
+function UsersSection({ ownerId, savedMatrix, memberGrants, onSaved, users, roles, search, setSearch, statusFilter, setStatusFilter, roleFilter, setRoleFilter, selectedUser, setSelectedUser, onInvite, onAction, editable }: { ownerId: string; savedMatrix: Record<string, PermissionState>; memberGrants: MemberGrant[]; onSaved: () => Promise<void>; users: UserRecord[]; roles: AccessRole[]; search: string; setSearch: (value: string) => void; statusFilter: string; setStatusFilter: (value: string) => void; roleFilter: string; setRoleFilter: (value: string) => void; selectedUser: UserRecord | null; setSelectedUser: (user: UserRecord | null) => void; onInvite: () => void; onAction: (action: string) => void; editable: boolean }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-col gap-4 border-b border-border p-4 sm:p-5">
@@ -479,7 +475,7 @@ function UsersSection({ users, roles, search, setSearch, statusFilter, setStatus
         </table>
         {users.length === 0 && <div className="p-10 text-center"><p className="text-sm font-medium text-foreground">No users match these filters</p><p className="mt-1 text-xs text-muted-foreground">Try another search term or reset the filters.</p><Button variant="outline" size="sm" className="mt-4" onClick={() => { setSearch(""); setStatusFilter("All statuses"); setRoleFilter("All roles") }}>Clear filters</Button></div>}
       </div>
-      {selectedUser && <div className="border-t border-border bg-muted/30 p-4 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{selectedUser.initials}</span><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-foreground">{selectedUser.name}</h3><StatusPill status={selectedUser.status} /></div><p className="mt-1 text-xs text-muted-foreground">{selectedUser.title} · {selectedUser.email}</p><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span><strong className="font-medium text-foreground">Role:</strong> {selectedUser.role}</span><span><strong className="font-medium text-foreground">Department:</strong> {selectedUser.department}</span><span><strong className="font-medium text-foreground">MFA:</strong> {selectedUser.mfa ? "Enabled" : "Not enabled"}</span><span><strong className="font-medium text-foreground">Data scope:</strong> Assigned records only</span></div></div></div><div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => onAction(`Identity profile editing for ${selectedUser.name} requires a connected identity provider`)}>Review profile</Button><Button variant="ghost" size="icon" aria-label="Close user details" onClick={() => setSelectedUser(null)}><X /></Button></div></div><p className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><LockKeyhole className="mr-1.5 inline size-3.5 text-primary" />The profile and role are stored in Neon. This pending record has no sign-in account, and its role grants are not yet enforced for application access.</p></div>}
+      {selectedUser && <div className="border-t border-border bg-muted/30 p-4 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{selectedUser.initials}</span><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-foreground">{selectedUser.name}</h3><StatusPill status={selectedUser.status} /></div><p className="mt-1 text-xs text-muted-foreground">{selectedUser.title} · {selectedUser.email}</p><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground"><span><strong className="font-medium text-foreground">Role:</strong> {selectedUser.role}</span><span><strong className="font-medium text-foreground">Department:</strong> {selectedUser.department}</span><span><strong className="font-medium text-foreground">MFA:</strong> {selectedUser.mfa ? "Enabled" : "Not enabled"}</span><span><strong className="font-medium text-foreground">Data scope:</strong> Assigned records only</span></div></div></div><div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => onAction(`Identity profile editing for ${selectedUser.name} requires a connected identity provider`)}>Review profile</Button><Button variant="ghost" size="icon" aria-label="Close user details" onClick={() => setSelectedUser(null)}><X /></Button></div></div>{selectedUser.id !== ownerId ? <MemberAccessPanel key={selectedUser.email} user={selectedUser} savedMatrix={savedMatrix} memberGrants={memberGrants.filter((grant) => grant.memberEmail === selectedUser.email.toLowerCase())} editable={editable} onAction={onAction} onSaved={onSaved} /> : <p className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-xs text-muted-foreground"><LockKeyhole className="mr-1.5 inline size-3.5 text-primary" />Workspace owner: all rights.</p>}</div>}
       <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Showing {users.length} matching user records from the live workspace directory.</div>
     </section>
   )
@@ -550,7 +546,7 @@ function RolesSection({ roles, selectedRole, setSelectedRole, matrixDraft, saved
           <label className="sr-only" htmlFor="access-catalog-filter">Filter access surfaces</label><select id="access-catalog-filter" value={catalogType} onChange={(event) => setCatalogType(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm"><option>All access surfaces</option><option>Menu</option><option>Module</option></select>
           <span className="text-[11px] text-muted-foreground">{menuCatalog.length} menus · {moduleCatalog.length} modules</span>
         </div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead><tr className="border-b border-border text-[11px] text-muted-foreground"><th className="px-4 py-3 font-medium">Menu / module</th><th className="px-3 py-3 font-medium">Type</th>{permissionActions.map((action) => <th key={action} className="px-3 py-3 text-center font-medium">{permissionCaption(action)}</th>)}</tr></thead><tbody className="divide-y divide-border/70">{visibleAccess.map((entry) => <tr key={`${entry.type}:${entry.name}`} className="hover:bg-muted/20"><td className="px-4 py-3.5"><span className="font-medium text-foreground">{entry.name}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{entry.group}</span></td><td className="px-3 py-3.5"><span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground">{entry.type}</span></td>{permissionActions.map((action) => { const key = matrixKey(selected.name, entry.name, permissionKey(action)); const initial = defaultPermissionFor(selected.name, entry, action); const value = permissionFor(entry, action); return <td key={action} className="px-3 py-2 text-center"><button type="button" disabled={!editable} aria-label={`${entry.name}, ${permissionCaption(action)}: ${value}${editable ? '. Click to change draft permission.' : '. View only.'}`} aria-pressed={value === "Allow"} onClick={() => onCycle(key, initial)} className={`min-w-[82px] rounded-md border px-2 py-1.5 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${permissionStyle(value)}`}>{value}</button></td> })}</tr>)}</tbody></table>{visibleAccess.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted-foreground">No menus or modules match this filter.</p>}</div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-xs"><thead><tr className="border-b border-border text-[11px] text-muted-foreground"><th className="px-4 py-3 font-medium">Menu / module</th><th className="px-3 py-3 font-medium">Type</th>{permissionActions.map((action) => <th key={action} className="px-3 py-3 text-center font-medium">{permissionCaption(action)}</th>)}</tr></thead><tbody className="divide-y divide-border/70">{visibleAccess.map((entry) => <tr key={`${entry.type}:${entry.name}`} className="hover:bg-muted/20"><td className="px-4 py-3.5"><span className="font-medium text-foreground">{entry.name}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{entry.group}</span></td><td className="px-3 py-3.5"><span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground">{entry.type}</span></td>{permissionActions.map((action) => { const key = matrixKey(selected.name, entry.name, permissionKey(action)); const initial = defaultPermissionFor(selected.name, entry, action); const value = permissionFor(entry, action); return <td key={action} className="px-3 py-2 text-center"><button type="button" disabled={!editable} aria-label={`${entry.name}, ${permissionCaption(action)}: ${value}${editable ? '. Click to change draft permission.' : '. View only.'}`} aria-pressed={value === "Allow"} onClick={() => onCycle(key, initial)} className={`min-w-[82px] rounded-md border px-2 py-1.5 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${permissionStyle(value)}`}>{value}</button></td> })}</tr>)}</tbody></table>{visibleAccess.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted-foreground">No menus or modules match this filter.</p>}</div>
         <div className="flex flex-col gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><span className="text-[11px] text-muted-foreground"><LockKeyhole className="mr-1 inline size-3.5" />Explicit Deny is stored as a grant; application-wide policy enforcement is not connected yet.</span>{editable && <Button size="sm" onClick={onSave} disabled={saving}><Check data-icon="inline-start" /> {saving ? "Saving…" : "Save changes"}</Button>}</div>
       </section>
     </div>
@@ -620,9 +616,102 @@ function PoliciesSection({ states, setStates, onAction }: { states: boolean[]; s
   return <section className="overflow-hidden rounded-xl border border-border bg-card"><div className="border-b border-border px-5 py-4"><h2 className="text-sm font-semibold text-foreground">Access policies</h2><p className="mt-1 text-xs text-muted-foreground">Sample safeguards illustrating policy-based and attribute-based access control.</p></div><div className="divide-y divide-border/70">{policies.map((policy, index) => <div key={policy.title} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div className="flex items-start gap-3"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ShieldCheck className="size-4" /></span><div><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-medium text-foreground">{policy.title}</h3><span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">{policy.label}</span></div><p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">{policy.description}</p></div></div><button type="button" role="switch" aria-checked={states[index]} aria-label={`${policy.title} demo policy`} onClick={() => setStates(states.map((state, i) => i === index ? !state : state))} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${states[index] ? "bg-primary" : "bg-muted-foreground/30"}`}><span className={`inline-block size-4 rounded-full bg-white shadow-sm transition-transform ${states[index] ? "translate-x-6" : "translate-x-1"}`} /></button></div>)}</div><div className="flex flex-col gap-3 border-t border-border bg-muted/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><span className="text-xs text-muted-foreground">Policy switches update this preview only; server-side policy deployment is not connected.</span><Button variant="outline" size="sm" onClick={() => onAction("Policy version history opened in demo mode")}>View policy history</Button></div></section>
 }
 
-function AuditSection({ onAction }: { onAction: (action: string) => void }) {
+const AUDIT_LABEL: Record<string, string> = {
+  role_rights_changed: "changed role rights",
+  user_rights_changed: "changed user rights for",
+  user_status_changed: "changed status of",
+  login_created: "created login for",
+  password_reset: "reset password for",
+}
+
+function AuditSection({ events }: { events: AuditRecord[] }) {
   const [query, setQuery] = useState("")
-  const [result, setResult] = useState("All results")
-  const filtered = auditEvents.filter((event) => `${event.actor} ${event.action} ${event.target}`.toLowerCase().includes(query.toLowerCase()) && (result === "All results" || event.result === result))
-  return <section className="overflow-hidden rounded-xl border border-border bg-card"><div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-sm font-semibold text-foreground">Audit trail</h2><p className="mt-1 text-xs text-muted-foreground">Illustrative governance events. Production records should be append-only and tamper-evident.</p></div><Button variant="outline" size="sm" onClick={() => onAction("Audit export requires an authorized backend connection")}><Download data-icon="inline-start" /> Export audit log</Button></div><div className="flex flex-col gap-2 border-b border-border bg-muted/20 p-4 sm:flex-row"><label className="relative min-w-0 flex-1"><span className="sr-only">Search audit events</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search actor, action, or resource..." className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label><label className="sr-only" htmlFor="audit-result">Filter by result</label><select id="audit-result" value={result} onChange={(event) => setResult(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"><option>All results</option><option>Approved</option><option>Denied</option><option>Certified</option></select><Button variant="outline" size="icon" aria-label="More audit filters" onClick={() => onAction("Date and company filters are available in the production audit API")}><Filter /></Button></div><div className="divide-y divide-border/70">{filtered.map((event) => { const Icon = event.icon; return <div key={`${event.action}-${event.target}`} className="flex items-center gap-3 px-4 py-4 sm:px-5"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-foreground">{event.actor} <span className="font-normal text-muted-foreground">{event.action.toLowerCase()}</span></p><p className="mt-1 truncate text-xs text-muted-foreground">{event.target}</p></div><span className={`hidden shrink-0 rounded-full px-2 py-1 text-[10px] font-medium sm:inline-flex ${event.result === "Denied" ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{event.result}</span><span className="hidden shrink-0 text-[11px] text-muted-foreground md:block">{event.time}</span><button type="button" aria-label={`View event: ${event.action}`} onClick={() => onAction(`Audit event details opened for ${event.target}`)} className="rounded-md p-2 text-muted-foreground hover:bg-muted"><MoreHorizontal className="size-4" /></button></div> })}{filtered.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No demo events match this filter.</div>}</div></section>
+  const filtered = events.filter((event) => `${event.actorEmail} ${event.action} ${event.target}`.toLowerCase().includes(query.toLowerCase()))
+  return <section className="overflow-hidden rounded-xl border border-border bg-card"><div className="flex flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-sm font-semibold text-foreground">Audit trail</h2><p className="mt-1 text-xs text-muted-foreground">Every change to users, roles and rights in this workspace (latest 200). Passwords are never logged.</p></div></div><div className="flex flex-col gap-2 border-b border-border bg-muted/20 p-4 sm:flex-row"><label className="relative min-w-0 flex-1"><span className="sr-only">Search audit events</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search user, action..." className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label></div><div className="divide-y divide-border/70">{filtered.map((event) => <div key={event.id} className="flex items-center gap-3 px-4 py-4 sm:px-5"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ShieldCheck className="size-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-foreground">{event.actorEmail} <span className="font-normal text-muted-foreground">{AUDIT_LABEL[event.action] ?? event.action}</span></p><p className="mt-1 truncate text-xs text-muted-foreground">{event.target}</p></div><span className="hidden shrink-0 text-[11px] text-muted-foreground md:block">{new Date(event.createdAt).toLocaleString()}</span></div>)}{filtered.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">No audit events yet.</div>}</div></section>
+}
+
+const DECISION_STYLE: Record<string, string> = {
+  Allow: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  Deny: "border-rose-300 bg-rose-50 text-rose-800",
+}
+
+/** Login, status and per-user rights for one directory user. */
+function MemberAccessPanel({ user, savedMatrix, memberGrants, editable, onAction, onSaved }: { user: UserRecord; savedMatrix: Record<string, PermissionState>; memberGrants: MemberGrant[]; editable: boolean; onAction: (message: string) => void; onSaved: () => Promise<void> }) {
+  const email = user.email.toLowerCase()
+  const saved = useMemo(() => Object.fromEntries(memberGrants.map((grant) => [`${grant.accessSurface}:${grant.permission}`, grant.decision])) as Record<string, UserDecision>, [memberGrants])
+  const [draft, setDraft] = useState<Record<string, UserDecision>>({})
+  const [password, setPassword] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [filter, setFilter] = useState<"Modules" | "Menus">("Modules")
+  const entries = filter === "Modules" ? moduleCatalog : menuCatalog
+  const current = (key: string): UserDecision => draft[key] ?? saved[key] ?? "Inherit"
+  const roleValue = (surface: string, permission: string) => savedMatrix[matrixKey(user.role, surface, permission)] ?? "Deny"
+  const changes = Object.entries(draft).filter(([key, value]) => (saved[key] ?? "Inherit") !== value)
+
+  const cycle = (key: string) => {
+    const order: UserDecision[] = ["Inherit", "Allow", "Deny"]
+    setDraft((value) => ({ ...value, [key]: order[(order.indexOf(current(key)) + 1) % order.length] }))
+  }
+  const setColumn = (permission: string, decision: UserDecision) => {
+    setDraft((value) => ({ ...value, ...Object.fromEntries(entries.map((entry) => [`${entry.name}:${permission}`, decision])) }))
+  }
+
+  const call = async (body: Record<string, unknown>, method: "POST" | "PATCH", success: string) => {
+    setBusy(true)
+    try {
+      const response = await fetch("/api/user-rights", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) { onAction(result?.error ?? "The change could not be saved."); return false }
+      await onSaved()
+      onAction(success)
+      return true
+    } catch {
+      onAction("The change could not be saved. Check the connection and retry.")
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveRights = async () => {
+    if (changes.length === 0) { onAction("There are no unsaved changes for this user."); return }
+    const overrides = changes.map(([key, decision]) => { const index = key.lastIndexOf(":"); return { accessSurface: key.slice(0, index), permission: key.slice(index + 1), decision } })
+    if (await call({ memberEmail: email, overrides }, "PATCH", `Rights saved for ${user.name}. They apply from the next request.`)) setDraft({})
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      {editable && <div className="grid gap-3 rounded-lg border border-border bg-background p-3 md:grid-cols-[1fr_auto]">
+        <form className="flex flex-col gap-2 sm:flex-row sm:items-center" onSubmit={async (event) => { event.preventDefault(); if (await call({ type: "login", memberEmail: email, password }, "POST", `Login ready for ${user.email}. Status set to Active.`)) setPassword("") }}>
+          <label className="text-xs font-medium text-foreground sm:w-40" htmlFor={`pw-${user.id}`}>Login password</label>
+          <Input id={`pw-${user.id}`} type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Min. 8 characters" className="h-8 sm:max-w-60" />
+          <Button type="submit" size="sm" disabled={busy}><KeyRound data-icon="inline-start" /> Create login / reset password</Button>
+        </form>
+        <div className="flex items-center gap-2">
+          {user.status !== "Active" && <Button size="sm" variant="outline" disabled={busy} onClick={() => call({ memberEmail: email, status: "Active" }, "PATCH", `${user.name} is now Active.`)}><CircleCheck data-icon="inline-start" /> Activate</Button>}
+          {user.status === "Active" && <Button size="sm" variant="outline" disabled={busy} onClick={() => call({ memberEmail: email, status: "Suspended" }, "PATCH", `${user.name} is suspended and signed out.`)}><CircleX data-icon="inline-start" /> Suspend</Button>}
+        </div>
+      </div>}
+      <div className="overflow-hidden rounded-lg border border-border bg-background">
+        <div className="flex flex-col gap-2 border-b border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><h4 className="text-xs font-semibold text-foreground">Rights for {user.name}</h4><p className="mt-0.5 text-[11px] text-muted-foreground">&quot;Role&quot; = from the {user.role} role. Click a cell: Role &rarr; Allow &rarr; Deny. A user&apos;s Allow / Deny wins over the role.</p></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Show modules or menus" value={filter} onChange={(event) => setFilter(event.target.value as "Modules" | "Menus")} className="h-8 rounded-md border border-input bg-background px-2 text-xs"><option>Modules</option><option>Menus</option></select>
+            {editable && <Button size="sm" variant="outline" disabled={busy} onClick={() => setDraft(Object.fromEntries(Object.keys(saved).map((key) => [key, "Inherit" as UserDecision])))}>Reset to role</Button>}
+            {editable && <Button size="sm" disabled={busy || changes.length === 0} onClick={saveRights}>Save rights{changes.length ? ` (${changes.length})` : ""}</Button>}
+          </div>
+        </div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-xs"><thead><tr className="border-b border-border text-[11px] text-muted-foreground"><th className="px-3 py-2 font-medium">{filter === "Modules" ? "Module" : "Menu"}</th>{permissionActions.map((action) => <th key={action} className="px-1 py-2 text-center font-medium"><div>{action}</div>{editable && filter === "Modules" && <div className="mt-1 flex justify-center gap-1"><button type="button" title={`Allow ${action} on every module`} onClick={() => setColumn(permissionKey(action), "Allow")} className="rounded border border-emerald-300 px-1 text-[9px] text-emerald-700">all</button><button type="button" title={`Deny ${action} on every module`} onClick={() => setColumn(permissionKey(action), "Deny")} className="rounded border border-rose-300 px-1 text-[9px] text-rose-700">none</button></div>}</th>)}</tr></thead>
+          <tbody className="divide-y divide-border/70">{entries.map((entry) => <tr key={entry.name}><td className="px-3 py-2"><span className="font-medium text-foreground">{entry.name}</span><span className="block text-[10px] text-muted-foreground">{entry.group}</span></td>{permissionActions.map((action) => {
+            const permission = permissionKey(action)
+            if (entry.type === "Menu" && action !== "View") return <td key={action} className="px-1 py-2 text-center text-muted-foreground">-</td>
+            const key = `${entry.name}:${permission}`
+            const value = current(key)
+            const inherited = roleValue(entry.name, permission)
+            const effective = value === "Inherit" ? (inherited === "Allow" || inherited === "Conditional" ? "Allow" : "Deny") : value
+            return <td key={action} className="px-1 py-1.5 text-center"><button type="button" disabled={!editable} onClick={() => cycle(key)} aria-label={`${entry.name}, ${action}: ${value === "Inherit" ? `from role (${effective})` : value}`} className={`min-w-[74px] rounded-md border px-1.5 py-1 text-[10px] font-medium disabled:cursor-not-allowed ${value === "Inherit" ? "border-dashed border-border text-muted-foreground" : DECISION_STYLE[value]}`}>{value === "Inherit" ? `Role: ${effective}` : value}</button></td>
+          })}</tr>)}</tbody></table></div>
+      </div>
+    </div>
+  )
 }

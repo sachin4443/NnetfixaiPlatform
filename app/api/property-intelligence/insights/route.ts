@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
@@ -13,6 +14,7 @@ import {
 } from '@/lib/property-intelligence/engines'
 import { loadPropertyContext } from '@/lib/property-intelligence/property-context'
 import { DIMENSIONS, COMBINATORIAL_ANALYSES, RISK_CATEGORIES } from '@/lib/property-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,9 +28,9 @@ const SURFACES = new Set([
  * property snapshot, so the dashboard, the timeline, the contradiction matrix
  * and the report can never disagree about the underlying evidence.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const searchParams = request.nextUrl.searchParams
@@ -122,3 +124,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unknown analytical surface' }, { status: 400 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

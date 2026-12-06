@@ -1,3 +1,4 @@
+import { oncePerDatabase } from '@/lib/db/tenant-context'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 
@@ -1954,19 +1955,13 @@ const STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS property_requirements_menu_idx ON property_requirements (owner_user_id, main_menu, status)`,
 ]
 
-let ensurePromise: Promise<void> | null = null
+const ensuredFor = new Map<string, Promise<void>>()
 
-/** Applies the Property Intelligence schema once per server process. */
+/** Applies the Property Intelligence schema once per organisation database. */
 export function ensurePropertyIntelligenceSchema(): Promise<void> {
-  if (!ensurePromise) {
-    ensurePromise = (async () => {
-      for (const statement of STATEMENTS) {
-        await db.execute(sql.raw(statement))
-      }
-    })().catch((error) => {
-      ensurePromise = null
-      throw error
-    })
-  }
-  return ensurePromise
+  return oncePerDatabase(ensuredFor, async () => {
+    for (const statement of STATEMENTS) {
+      await db.execute(sql.raw(statement))
+    }
+  })
 }

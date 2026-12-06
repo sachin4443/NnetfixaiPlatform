@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { generateText } from 'ai'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, engineActor, resolveGstActor } from '@/lib/gst-intelligence/api-context'
@@ -14,6 +15,7 @@ import {
   runAuditDimensions,
 } from '@/lib/gst-intelligence/engines'
 import { RESEARCH_ANSWER_PARTS } from '@/lib/gst-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -120,9 +122,9 @@ function optionalString(value: unknown): string | undefined {
  * model. Every statutory number in the answer therefore originates in an engine,
  * never in the model.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolveGstActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
 
   await ensureGstSchema()
 
@@ -227,6 +229,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET() {
+async function handleGET() {
   return NextResponse.json({ structure: RESEARCH_STRUCTURE, answerParts: [...RESEARCH_ANSWER_PARTS], model: MODEL, disclaimer: DISCLAIMER })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)
+export const GET = withTenant(handleGET)

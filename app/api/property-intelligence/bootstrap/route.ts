@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
@@ -7,6 +8,7 @@ import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/dd
 import { computePortfolioInsights } from '@/lib/property-intelligence/engines'
 import { ENGINE_CONFIG_DEFAULTS } from '@/lib/property-intelligence/constants'
 import { ENTITIES } from '@/lib/property-intelligence/registry'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,9 +18,9 @@ export const dynamic = 'force-dynamic'
  * lookups for every foreign key, the saved engine configuration, portfolio
  * KPIs and a record count per entity for the navigation badges.
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
 
   await ensurePropertyIntelligenceSchema()
 
@@ -79,3 +81,6 @@ async function entityCounts(ownerUserId: string, companyId: string | null) {
   }
   return counts
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

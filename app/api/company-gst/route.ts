@@ -1,19 +1,20 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sql } from '@/lib/db'
-import { canManageOrgData, requireApiUser } from '@/lib/require-api-user'
+import { canManageOrgData, requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const filingSchema = z.object({ companyId: z.string().uuid().optional(), gstin: z.string().trim().regex(/^[0-9A-Z]{15}$/), filingPeriod: z.string().trim().min(2), filingFrequency: z.enum(['Monthly', 'Quarterly', 'Half-yearly', 'Yearly']), returnType: z.string().trim().min(2), filingDate: z.string().optional(), status: z.string().trim().min(2), taxableTurnover: z.coerce.number().nonnegative().optional(), taxLiability: z.coerce.number().nonnegative().optional(), itcClaimed: z.coerce.number().nonnegative().optional(), referenceNumber: z.string().trim().optional() })
 const documentSchema = z.object({ companyId: z.string().uuid().optional(), gstin: z.string().trim().optional(), documentType: z.string().trim().min(2), fileName: z.string().trim().min(1), fileUrl: z.string().trim().max(2000).refine((value) => !value || (/^https?:\/\//i.test(value) && URL.canParse(value)), 'Use a valid http or https file URL.').optional(), documentDate: z.string().optional(), description: z.string().trim().optional() })
 
-export async function GET(request: Request) {
-  if (!(await requireApiUser(request))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+async function handleGET(request: Request) {
+  if (!(await requireApiUser(request))) return apiAuthError(request)
   const [filings, documents] = await Promise.all([sql`SELECT * FROM company_gst_filings ORDER BY filing_period DESC`, sql`SELECT * FROM company_gst_documents ORDER BY created_at DESC`])
   return NextResponse.json({ filings, documents })
 }
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const account = await requireApiUser(request)
-  if (!account) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!account) return apiAuthError(request)
   if (!(await canManageOrgData(account))) return NextResponse.json({ error: 'Your role does not permit managing GST records.' }, { status: 403 })
   const body = await request.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })
@@ -36,3 +37,7 @@ export async function POST(request: Request) {
   const rows = await sql`INSERT INTO company_gst_filings (company_id, gstin, filing_period, filing_frequency, return_type, filing_date, status, taxable_turnover, tax_liability, itc_claimed, reference_number) VALUES (${filing.companyId ?? null}, ${filing.gstin}, ${filing.filingPeriod}, ${filing.filingFrequency}, ${filing.returnType}, ${filing.filingDate || null}, ${filing.status}, ${filing.taxableTurnover ?? null}, ${filing.taxLiability ?? null}, ${filing.itcClaimed ?? null}, ${filing.referenceNumber ?? null}) RETURNING *`
   return NextResponse.json(rows[0], { status: 201 })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

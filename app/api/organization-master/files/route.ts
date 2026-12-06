@@ -4,7 +4,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import { NextResponse, type NextRequest } from 'next/server'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterRecords, organizationMasterSectionTables } from '@/lib/db/schema'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { hasRight, requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const maxFileBytes = 15 * 1024 * 1024
 const allowedSections = new Set(['licenses', 'documents', 'additional-documents', 'incorporation', 'governance', 'income-tax', 'registrations', 'banking', 'people', 'compliance'])
@@ -50,10 +51,9 @@ function verifiesPendingFileToken(token: string | null, pathname: string, userId
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!isInitialAdmin(user)) return NextResponse.json({ error: 'Only the designated super administrator can upload or approve organization documents.' }, { status: 403 })
+  if (!user) return apiAuthError(request)
 
   if (request.headers.get('content-type')?.includes('application/json')) {
     const body = await request.json().catch(() => null) as { action?: unknown; pathname?: unknown } | null
@@ -64,6 +64,9 @@ export async function POST(request: NextRequest) {
     const sectionTable = organizationMasterSectionTables[sectionKey]
     if (body?.action !== 'approve' || !pathname || pathname.length > 500 || pathname.includes('..') || parts[0] !== 'organization-master' || !/^[0-9a-f-]{36}$/i.test(organizationId ?? '') || !sectionTable) {
       return NextResponse.json({ error: 'Choose a valid saved document to approve.' }, { status: 400 })
+    }
+    if (!hasRight(user, 'Organisation records', 'approve')) {
+      return NextResponse.json({ error: 'You do not have the right to approve Organisation records. Ask your administrator.' }, { status: 403 })
     }
 
     const [organization] = await db.select({ id: organizationMasterCompanies.id }).from(organizationMasterCompanies).where(and(eq(organizationMasterCompanies.id, organizationId), eq(organizationMasterCompanies.ownerUserId, user.id))).limit(1)
@@ -129,9 +132,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return apiAuthError(request)
 
   const pathname = request.nextUrl.searchParams.get('pathname')?.trim()
   if (!pathname || pathname.length > 500 || pathname.includes('..')) {
@@ -181,10 +184,9 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!isInitialAdmin(user)) return NextResponse.json({ error: 'Only the designated super administrator can remove organization documents.' }, { status: 403 })
+  if (!user) return apiAuthError(request)
 
   const pathname = request.nextUrl.searchParams.get('pathname')?.trim()
   const parts = pathname?.split('/') ?? []
@@ -211,3 +213,8 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Unable to remove the pending upload.' }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)
+export const GET = withTenant(handleGET)
+export const DELETE = withTenant(handleDELETE)

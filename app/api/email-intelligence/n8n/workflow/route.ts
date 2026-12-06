@@ -3,12 +3,13 @@ import { requireActor, serverError } from '@/lib/email-intelligence/api'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { loadN8nConfig } from '@/lib/email-intelligence/n8n'
 import { buildN8nWorkflow } from '@/lib/email-intelligence/n8n-workflow'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/n8n/workflow — importable n8n workflow JSON, pre-wired to this workspace. */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   try {
     await ensureEmailIntelligenceSchema()
@@ -27,3 +28,6 @@ export async function GET(request: Request) {
     return serverError('Unable to build the n8n workflow.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

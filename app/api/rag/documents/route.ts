@@ -4,10 +4,11 @@ import mammoth from 'mammoth'
 import { PDFParse } from 'pdf-parse'
 import { pathToFileURL } from 'node:url'
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
 import { ragDocumentChunks, ragDocuments } from '@/lib/db/schema'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const runtime = 'nodejs'
 const MAX_BYTES = 4 * 1024 * 1024
@@ -18,9 +19,10 @@ const rootRequire = createRequire(`${process.cwd()}/package.json`)
 const pdfParseRequire = createRequire(rootRequire.resolve('pdf-parse'))
 const pdfWorkerUrl = pathToFileURL(pdfParseRequire.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href
 
+/** Workspace owner's id when the caller may make this request, else null. */
 async function getUserId(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers })
-  return session?.user?.id ?? null
+  const user = await requireApiUser(request)
+  return user?.id ?? null
 }
 
 function splitIntoChunks(text: string) {
@@ -63,9 +65,9 @@ async function extractText(file: File, buffer: Buffer) {
   throw new Error('Unsupported file type. Upload PDF, DOCX, TXT, Markdown or CSV.')
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const userId = await getUserId(request)
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!userId) return apiAuthError(request)
   const result = await db
     .select({
       id: ragDocuments.id,
@@ -93,9 +95,9 @@ export async function GET(request: Request) {
   return NextResponse.json({ documents: result, chunk_count: counts?.chunk_count ?? 0 })
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getUserId(request)
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!userId) return apiAuthError(request)
   const formData = await request.formData()
   const file = formData.get('file')
   if (!(file instanceof File)) return NextResponse.json({ error: 'Select a document to upload.' }, { status: 400 })
@@ -154,3 +156,7 @@ export async function POST(request: Request) {
     }, { status: 500 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

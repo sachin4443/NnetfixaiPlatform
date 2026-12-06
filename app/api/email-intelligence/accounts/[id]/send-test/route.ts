@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { resolveMailAuth } from '@/lib/email-intelligence/mail-auth'
 import { sendViaSmtp } from '@/lib/email-intelligence/smtp'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -17,8 +18,8 @@ type Params = { params: Promise<{ id: string }> }
  * Sends one test message from the mailbox. The recipient is restricted to the
  * signed-in user or the mailbox itself so the endpoint cannot be used as a relay.
  */
-export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePOST(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()
@@ -63,3 +64,6 @@ export async function POST(request: Request, { params }: Params) {
     return json({ ok: false, error: message.slice(0, 400) }, { status: 502 })
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

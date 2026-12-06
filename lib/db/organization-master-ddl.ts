@@ -1,3 +1,4 @@
+import { oncePerDatabase } from '@/lib/db/tenant-context'
 import { asc, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { groupCompanyMaster } from '@/lib/db/schema'
@@ -5,7 +6,7 @@ import { groupCompanyMaster } from '@/lib/db/schema'
 // Idempotent runtime DDL for the group-company → child-company relationship.
 // Live databases pick the columns up lazily, so no manual migration step is needed.
 // The promise is cached per server instance; a failure resets it so the next call retries.
-let ensured: Promise<void> | null = null
+const ensuredFor = new Map<string, Promise<void>>()
 
 const groupCompanyColumns = [
   'group_code text',
@@ -48,7 +49,7 @@ async function backfillGroupCodes() {
 }
 
 export function ensureGroupCompanyLink(): Promise<void> {
-  ensured ??= (async () => {
+  return oncePerDatabase(ensuredFor, async () => {
     await db.execute(sql`ALTER TABLE organization_master_companies ADD COLUMN IF NOT EXISTS group_company_id uuid`)
     await db.execute(sql`ALTER TABLE organization_master_companies ADD COLUMN IF NOT EXISTS group_relationship text`)
     await db.execute(sql`ALTER TABLE organization_master_companies ADD COLUMN IF NOT EXISTS ownership_percentage real`)
@@ -69,9 +70,5 @@ export function ensureGroupCompanyLink(): Promise<void> {
           FOREIGN KEY (group_company_id) REFERENCES group_company_master(id) ON DELETE SET NULL;
       END IF;
     END $$`)
-  })().catch((error) => {
-    ensured = null
-    throw error
   })
-  return ensured
 }

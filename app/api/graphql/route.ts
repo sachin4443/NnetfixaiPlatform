@@ -3,7 +3,8 @@ import { buildSchema, graphql } from 'graphql'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
-import { requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,9 +79,9 @@ function serializeRecordData(data: Record<string, unknown>) {
   return JSON.stringify(redactRecordData(data))
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ errors: [{ message: 'Unauthorized' }] }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
+  if (!user) return apiAuthError(request)
 
   const contentLength = Number(request.headers.get('content-length') ?? 0)
   if (contentLength > 64_000) return NextResponse.json({ errors: [{ message: 'GraphQL request is too large.' }] }, { status: 413, headers: { 'Cache-Control': 'no-store' } })
@@ -199,3 +200,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

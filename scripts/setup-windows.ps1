@@ -308,6 +308,11 @@ if ($LASTEXITCODE -ne 0) { Fail 'Database migration failed.' }
 # Create the admin only if it does not exist yet; an existing password is never reset.
 & node scripts/db-seed.mjs --if-missing
 if ($LASTEXITCODE -ne 0) { Fail 'Admin seed failed.' }
+# Multi-organisation layer: master database SaaS_MasterDB, this database registered
+# as the first organisation (MARG), Root Administrator from ROOT_ADMIN_EMAIL /
+# ROOT_ADMIN_INITIAL_PASSWORD in .env.local. Safe to run again.
+& node scripts/saas-bootstrap.mjs
+if ($LASTEXITCODE -ne 0) { Fail 'SaaS bootstrap (master database) failed.' }
 # Administrator login (created only if missing).
 & node scripts/set-user.mjs "--email=$Admin2Email" "--password=$Admin2Password" '--role=Administrator' '--name=Administrator' --if-missing
 if ($LASTEXITCODE -ne 0) { Fail 'Administrator login setup failed.' }
@@ -322,6 +327,7 @@ Write-Host "   URL      : http://localhost:3000"
 Write-Host "   Email    : $AdminEmail"
 Write-Host "   Password : $AdminPassword"
 Write-Host "   Admin 2  : $Admin2Email / $Admin2Password"
+Write-Host '   Root Admin: ROOT_ADMIN_EMAIL in .env.local (temporary password, change at first sign-in)'
 Write-Host '   Next time just double-click start-windows.bat'
 Write-Host ''
 

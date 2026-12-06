@@ -1,6 +1,7 @@
 export type AccessCatalogEntry = { group: string; name: string; type: 'Menu' | 'Module' }
 export type PermissionState = 'Allow' | 'Deny' | 'Conditional' | 'Inherit'
-export type PermissionAction = 'View' | 'Create' | 'Edit' | 'Update' | 'Approve'
+export type PermissionAction = 'View' | 'Add' | 'Edit' | 'Delete' | 'Approve' | 'Export' | 'Import' | 'Print' | 'Manage settings'
+export type PermissionKey = 'view' | 'add' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'print' | 'manage_settings'
 
 export const DEFAULT_ROLES = [
   { name: 'CEO / Platform Owner', category: 'Governance', scope: 'All companies', description: 'Platform-wide visibility, governance ownership, and strategic approvals.', initials: 'CE', tone: 'bg-violet-50 text-violet-700' },
@@ -37,6 +38,7 @@ export const menuCatalog: AccessCatalogEntry[] = [
   { group: 'Entity management', name: 'Organisation master', type: 'Menu' },
   { group: 'Entity management', name: 'Organisation report', type: 'Menu' },
   { group: 'Entity management', name: 'Vendor directory', type: 'Menu' },
+  { group: 'Property intelligence', name: 'Property intelligence', type: 'Menu' },
   { group: 'Data & integrations', name: 'Email intelligence', type: 'Menu' },
   { group: 'Data & integrations', name: 'Integrations & data sources', type: 'Menu' },
   { group: 'Administration', name: 'User rights', type: 'Menu' },
@@ -56,7 +58,9 @@ export const moduleCatalog: AccessCatalogEntry[] = [
   { group: 'Document & evidence', name: 'Evidence records', type: 'Module' },
   { group: 'Entity management', name: 'Organisation records', type: 'Module' },
   { group: 'Entity management', name: 'Vendor records', type: 'Module' },
+  { group: 'Property intelligence', name: 'Property records', type: 'Module' },
   { group: 'Data & integrations', name: 'Connected data sources', type: 'Module' },
+  { group: 'Data & integrations', name: 'Email records', type: 'Module' },
   { group: 'Administration', name: 'User directory', type: 'Module' },
   { group: 'Administration', name: 'Role assignments', type: 'Module' },
   { group: 'Administration', name: 'Audit events', type: 'Module' },
@@ -64,14 +68,27 @@ export const moduleCatalog: AccessCatalogEntry[] = [
 ]
 
 export const accessCatalog = [...menuCatalog, ...moduleCatalog]
-export const permissionActions = ['View', 'Create', 'Edit', 'Update', 'Approve'] as const
-export const permissionKeys = ['view', 'create', 'edit', 'update', 'approve'] as const
+export const permissionActions = ['View', 'Add', 'Edit', 'Delete', 'Approve', 'Export', 'Import', 'Print', 'Manage settings'] as const
+export const permissionKeys = ['view', 'add', 'edit', 'delete', 'approve', 'export', 'import', 'print', 'manage_settings'] as const
+export const userDecisions = ['Inherit', 'Allow', 'Deny'] as const
+export type UserDecision = (typeof userDecisions)[number]
+
+export function actionKey(action: PermissionAction): PermissionKey {
+  return action.toLowerCase().replace(' ', '_') as PermissionKey
+}
+export function actionFromKey(key: string): PermissionAction | null {
+  return permissionActions.find((action) => actionKey(action) === key) ?? null
+}
+/** Allow and Conditional both grant the action; record-level conditions are applied by each module. */
+export function decisionAllows(decision: string | null | undefined): boolean {
+  return decision === 'Allow' || decision === 'Conditional'
+}
 
 export function defaultPermissionFor(role: string, entry: AccessCatalogEntry, action: PermissionAction): PermissionState {
   const elevated = role === 'CEO / Platform Owner' || role === 'Super Administrator'
   const roleGroups: Record<string, string[]> = {
-    'Legal Team': ['Legal operations', 'Document & evidence', 'AI reasoning'],
-    'Finance Team': ['Command center', 'Tax intelligence', 'Entity management'],
+    'Legal Team': ['Legal operations', 'Document & evidence', 'AI reasoning', 'Property intelligence'],
+    'Finance Team': ['Command center', 'Tax intelligence', 'Entity management', 'Data & integrations'],
     'Advocate Workspace': ['Legal operations', 'Document & evidence'],
   }
   const inScope = role === 'Administrator' || (roleGroups[role] ?? []).includes(entry.group)
@@ -81,7 +98,16 @@ export function defaultPermissionFor(role: string, entry: AccessCatalogEntry, ac
     return elevated || role === 'Administrator' || inScope ? 'Allow' : 'Deny'
   }
   if (elevated) return 'Allow'
+  // Every user works with their own mailbox; what they see inside it is still
+  // limited by the email module's role categories.
+  if (entry.name === 'Email records' && (action === 'View' || action === 'Add' || action === 'Edit')) return 'Conditional'
   if (action === 'View') return inScope ? 'Conditional' : 'Deny'
+  // Destructive and data-leaving actions are off by default for non-elevated roles;
+  // the super administrator grants them per role or per user.
+  if (action === 'Delete' || action === 'Export' || action === 'Import' || action === 'Manage settings') {
+    return role === 'Administrator' && action !== 'Manage settings' ? 'Conditional' : 'Deny'
+  }
+  if (action === 'Print') return inScope ? 'Conditional' : 'Deny'
   if (action === 'Approve') {
     const approvalInScope = (role === 'Finance Team' && entry.name === 'Financial records') || (role === 'Legal Team' && entry.name === 'Legal matters')
     return approvalInScope ? 'Conditional' : 'Deny'

@@ -1,0 +1,43 @@
+const { chromium } = require('playwright')
+const BASE = process.env.BASE_URL ?? 'http://localhost:3055', ORIGIN = process.env.ORIGIN ?? 'http://localhost:3000', OUT = process.argv[2]
+async function login(email, password) {
+  const r = await fetch(`${BASE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body: JSON.stringify({ email, password }) })
+  return r.headers.getSetCookie().map((c) => { const [pair] = c.split(';'); const i = pair.indexOf('='); return { name: pair.slice(0, i), value: pair.slice(i + 1), domain: 'localhost', path: '/' } })
+}
+;(async () => {
+  const browser = await chromium.launch()
+  const ownerCookies = await login(process.env.OWNER_EMAIL, process.env.OWNER_PASSWORD)
+  // Re-activate the tester for the member screenshots
+  await fetch(`${BASE}/api/user-rights`, { method: 'PATCH', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie: ownerCookies.map((c) => `${c.name}=${c.value}`).join('; ') }, body: JSON.stringify({ memberEmail: 'rights.tester@example.com', status: 'Active' }) })
+  let ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 })
+  await ctx.addCookies(ownerCookies)
+  let page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(`${BASE}/?view=User%20rights`, { waitUntil: 'networkidle' })
+  await page.getByRole('tab', { name: 'Users' }).click()
+  await page.getByText('Rights Tester').first().click()
+  await page.getByText('Rights for Rights Tester').waitFor()
+  await page.getByText('Rights for Rights Tester').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${OUT}/owner-user-rights.png`, fullPage: false })
+  await page.getByRole('tab', { name: 'Audit trail' }).click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: `${OUT}/owner-audit.png` })
+  await page.goto(`${BASE}/?view=Organisation%20master`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(1500)
+  const ownerDelete = await page.locator('button[aria-label^="Delete "]').count()
+  const ownerImport = await page.getByRole('button', { name: /import/i }).count()
+  await ctx.close()
+
+  ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 })
+  await ctx.addCookies(await login('rights.tester@example.com', 'Tester@12345'))
+  page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(`${BASE}/?view=Organisation%20master`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(1500)
+  const memberDelete = await page.locator('button[aria-label^="Delete "]').count()
+  const memberImport = await page.getByRole('button', { name: /import/i }).count()
+  await page.screenshot({ path: `${OUT}/member-organisation-master.png` })
+  console.log(JSON.stringify({ ownerDelete, ownerImport, memberDelete, memberImport, errors }))
+  await browser.close()
+})()

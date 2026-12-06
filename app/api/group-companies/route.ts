@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { db } from '@/lib/db/index'
 import { groupCompanyMaster, organizationMasterCompanies } from '@/lib/db/schema'
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
-import { requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const optionalText = (maximum: number) =>
   z.string().trim().max(maximum).optional().transform((value) => value || null)
@@ -73,9 +74,9 @@ async function nextGroupCode(ownerUserId: string) {
   return `GRP${String(max + 1).padStart(6, '0')}`
 }
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   await ensureGroupCompanyLink()
   const [companies, links] = await Promise.all([
     db
@@ -94,9 +95,9 @@ export async function GET(request: Request) {
   return NextResponse.json({ companies: companies.map((company) => ({ ...company, linkedOrganizations: countByGroup.get(company.id) ?? 0 })) })
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   await ensureGroupCompanyLink()
   const body = await request.json().catch(() => null)
   const parsed = groupCompanySchema.safeParse(body)
@@ -127,9 +128,9 @@ export async function POST(request: Request) {
   return jsonError('Unable to allocate a company ID right now. Please retry.', 409)
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) return jsonError('Enter valid group company details.', 400, parsed.error.flatten())
@@ -143,9 +144,9 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ company: updated })
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   const id = new URL(request.url).searchParams.get('id')
   if (!id || !z.string().uuid().safeParse(id).success) return jsonError('A valid id is required.', 400)
   await ensureGroupCompanyLink()
@@ -163,3 +164,9 @@ export async function DELETE(request: Request) {
   if (!deleted) return jsonError('Group company not found.', 404)
   return NextResponse.json({ ok: true })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)
+export const PATCH = withTenant(handlePATCH)
+export const DELETE = withTenant(handleDELETE)

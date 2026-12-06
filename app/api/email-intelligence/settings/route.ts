@@ -9,11 +9,12 @@ import {
   THREAT_TYPES, URGENCY_LEVELS,
 } from '@/lib/email-intelligence/constants'
 import { REPLY_TONES } from '@/lib/email-intelligence/ai-engine'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/settings — current settings plus the vocabularies the UI needs. */
-export async function GET() {
+async function handleGET() {
   const context = await requireActor()
   if (!context.ok) return context.response
   try {
@@ -73,8 +74,8 @@ function sanitizeSettingsObject(value: unknown): Record<string, unknown> | null 
 }
 
 /** PATCH /api/email-intelligence/settings — configuration change, restricted and audited. */
-export async function PATCH(request: Request) {
-  const context = await requireActor()
+async function handlePATCH(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may change Email Intelligence settings.')
@@ -139,3 +140,7 @@ export async function PATCH(request: Request) {
     return serverError('Unable to update Email Intelligence settings.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)

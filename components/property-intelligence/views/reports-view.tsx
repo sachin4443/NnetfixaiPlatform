@@ -1,4 +1,5 @@
 'use client'
+import { Can } from '@/components/permissions-provider'
 
 import { useState } from 'react'
 import useSWR from 'swr'
@@ -188,7 +189,7 @@ export function ReportsView({ context }: { context: ViewContext }) {
             action={
               <>
                 <Badge tone={riskTone(report.riskLevel)}>Overall risk {titleCase(report.riskLevel)}</Badge>
-                <Button variant="secondary" onClick={exportPdf}><Download className="size-3.5" />Export PDF</Button>
+                <Can surface="Property records" action="export"><Button variant="secondary" onClick={exportPdf}><Download className="size-3.5" />Export PDF</Button></Can>
               </>
             }
           />

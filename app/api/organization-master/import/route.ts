@@ -6,7 +6,8 @@ import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterComp
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
 import { companySchema, compactData, dedupKey, isOrganizationFilePath, makeRecordSchema, searchText, statusFor, titleFor } from '@/lib/organization-master-validation'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
+import { withTenant } from '@/lib/db/tenant-context'
 
 const importRequestSchema = z.object({
   organizationId: z.string().uuid(),
@@ -65,10 +66,9 @@ function ensureImportBatchTable(): Promise<void> {
   return importBatchTableReady
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can import organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
   const parsedRequest = importRequestSchema.safeParse(body)
   if (!parsedRequest.success) return jsonError('The import request is invalid.', 400, parsedRequest.error.flatten())
@@ -312,3 +312,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ summary: { total: rows.length, inserted, updated, skipped: errors.length, errors: errors.slice(0, 100) } })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

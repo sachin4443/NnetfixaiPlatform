@@ -3,7 +3,8 @@ import { get as readPrivate } from '@/lib/storage';
 import { z } from "zod";
 import { db } from "@/lib/db/index";
 import { statements } from "@/lib/db/finance";
-import { requireApiUser } from "@/lib/require-api-user";
+import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
+import { withTenant } from '@/lib/db/tenant-context'
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -19,12 +20,12 @@ const MAX_BYTES = 3_100_000;
  * in the browser. Ownership is enforced per query: the statement must belong
  * to the signed-in user AND to the company named in the query string.
  */
-export async function GET(
+async function handleGET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await requireApiUser(req);
-  if (!user) return new Response(null, { status: 401 });
+  if (!user) return apiAuthError(req);
   const { id } = await params;
   const company = new URL(req.url).searchParams.get("company") || "";
   if (!z.string().uuid().safeParse(id).success)
@@ -66,3 +67,6 @@ export async function GET(
     },
   });
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)

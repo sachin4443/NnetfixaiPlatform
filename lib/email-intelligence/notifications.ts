@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
-import { emailNotifications, user, userRightsDirectoryUsers } from '@/lib/db/schema'
+import { masterPool } from '@/lib/db/master'
+import { emailNotifications, userRightsDirectoryUsers } from '@/lib/db/schema'
 import { PRIORITY_LABELS, type PriorityLevel } from './constants'
 import { notificationDedupeKey } from './text'
 
@@ -96,8 +97,9 @@ export async function resolveRecipients(ownerUserId: string, roles: string[]): P
   if (unique.size) return [...unique.values()]
 
   // No directory match: deliver to the workspace owner so the alert is not lost.
-  const [owner] = await db.select({ id: user.id, email: user.email, name: user.name })
-    .from(user).where(eq(user.id, ownerUserId)).limit(1)
+  // Logins live in the master database.
+  const { rows: [owner] } = await masterPool.query<{ id: string; email: string; name: string }>(
+    'SELECT id, email, name FROM "user" WHERE id = $1', [ownerUserId])
   return [{
     userId: ownerUserId,
     email: owner?.email ?? '',

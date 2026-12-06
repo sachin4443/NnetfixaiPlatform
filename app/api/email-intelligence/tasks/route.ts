@@ -5,12 +5,13 @@ import { badRequest, json, parseBoolean, parseInteger, requireActor, serverError
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { ACTION_STATUSES, PRIORITY_LEVELS } from '@/lib/email-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/tasks — action items and deadlines extracted from email. */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -94,8 +95,8 @@ export async function GET(request: Request) {
 }
 
 /** PATCH /api/email-intelligence/tasks — update status, owner, due date or delete. */
-export async function PATCH(request: Request) {
-  const context = await requireActor()
+async function handlePATCH(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -174,3 +175,7 @@ async function refreshThreadActionFlag(threadUuid: string, ownerUserId: string) 
   await db.update(emailThreads).set({ hasOpenAction: (row?.open ?? 0) > 0, updatedAt: new Date() })
     .where(and(eq(emailThreads.id, threadUuid), eq(emailThreads.ownerUserId, ownerUserId)))
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)

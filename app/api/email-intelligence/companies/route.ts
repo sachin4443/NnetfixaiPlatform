@@ -4,6 +4,7 @@ import { emailMessages, organizationMasterCompanies } from '@/lib/db/schema'
 import { json, parseInteger, requireActor, serverError } from '@/lib/email-intelligence/api'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
 import { internalDomainsOf, loadCompanyMaster } from '@/lib/email-intelligence/company-match'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,8 +16,8 @@ export const dynamic = 'force-dynamic'
  * Each company is returned with its email volume so the UI can show which
  * entities actually have correspondence attached.
  */
-export async function GET(request: Request) {
-  const context = await requireActor()
+async function handleGET(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -84,8 +85,8 @@ export async function GET(request: Request) {
 }
 
 /** POST /api/email-intelligence/companies — email volume for one company. */
-export async function POST(request: Request) {
-  const context = await requireActor()
+async function handlePOST(request: Request) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {
@@ -132,3 +133,7 @@ export async function POST(request: Request) {
     return serverError('Unable to load the company email view.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const GET = withTenant(handleGET)
+export const POST = withTenant(handlePOST)

@@ -4,14 +4,15 @@ import { emailAccounts } from '@/lib/db/schema'
 import { canConfigure, forbidden, json, notFound, requireActor, serverError } from '@/lib/email-intelligence/api'
 import { writeAudit } from '@/lib/email-intelligence/audit'
 import { ensureEmailIntelligenceSchema } from '@/lib/email-intelligence/ddl'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 
 type Params = { params: Promise<{ id: string }> }
 
 /** POST /api/email-intelligence/accounts/:id/default — the mailbox replies and n8n sends go out from. */
-export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+async function handlePOST(request: Request, { params }: Params) {
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()
@@ -36,3 +37,6 @@ export async function POST(request: Request, { params }: Params) {
     return serverError('Unable to set the default mailbox.', error)
   }
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)

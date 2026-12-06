@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { createHash } from 'node:crypto'
 import { put } from '@/lib/storage'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -7,6 +8,7 @@ import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/a
 import { listRecords, updateRecord } from '@/lib/property-intelligence/crud'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
 import { DOCUMENT_TAXONOMY } from '@/lib/property-intelligence/constants'
+import { withTenant } from '@/lib/db/tenant-context'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -38,9 +40,9 @@ const ALL_DOCUMENT_TYPES: readonly string[] = DOCUMENT_TAXONOMY.flatMap((group) 
  * authenticated route, so a document URL is never a bearer token. Every upload
  * lands as "Pending approval" — approval is a separate, audited decision.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const form = await request.formData().catch(() => null)
@@ -107,9 +109,9 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ record: result.rows[0] }, { status: 201 })
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const searchParams = request.nextUrl.searchParams
@@ -132,9 +134,9 @@ export async function GET(request: NextRequest) {
 }
 
 /** Records the approval decision on an uploaded document. */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
@@ -166,3 +168,8 @@ export async function PATCH(request: NextRequest) {
 
   return NextResponse.json({ record })
 }
+
+// Each request runs in its own organisation context (see lib/db/tenant-context.ts).
+export const POST = withTenant(handlePOST)
+export const GET = withTenant(handleGET)
+export const PATCH = withTenant(handlePATCH)

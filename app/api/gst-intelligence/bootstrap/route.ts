@@ -25,9 +25,8 @@ async function handleGET(request: NextRequest) {
   await ensureGstSchema()
 
   const searchParams = request.nextUrl.searchParams
-  const context = crudContext(actor, searchParams)
-
   const groupId = await activeGroupId(request, actor.userId)
+  const context = { ...crudContext(actor, searchParams), groupId }
   const [companies, jurisdictions, config, lookups, insights] = await Promise.all([
     db.execute(
       sql`select id, company_code, legal_name, trade_name, city, state, status, gstin

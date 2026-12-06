@@ -22,6 +22,7 @@ export type GstMenu = {
   id: string
   label: string
   view: string
+  description: string
   submenus: string[]
 }
 
@@ -31,90 +32,105 @@ export const GST_MENUS: GstMenu[] = [
     id: '01',
     label: 'National Engine',
     view: 'National Engine',
+    description: 'One national engine with central and state layers: health, statutory families, authority ranking and the official source register.',
     submenus: ['Engine overview', 'Statutory families', 'Authority hierarchy', 'Legal source registry', 'Source health'],
   },
   {
     id: '02',
     label: 'GST Command Center',
     view: 'GST Command Center',
+    description: 'Live KPIs, deadlines, exposure and review queues computed from your own GST records.',
     submenus: ['Command KPIs', 'Alerts & attention queue', 'Compliance calendar', 'Company GST exposure', 'Engine health'],
   },
   {
     id: '03',
     label: 'Legal Knowledge Library',
     view: 'Legal Knowledge Library',
+    description: 'Acts, rules, notifications, circulars and judgments with versions, effective dates and relationships.',
     submenus: ['Legal documents', 'Document versions', 'Provisions', 'Amendments', 'Legal relationships', 'Case law'],
   },
   {
     id: '04',
     label: 'Historical Taxation',
     view: 'Historical Taxation',
+    description: 'Pre-GST law (sales tax, CST, VAT, excise, service tax, MODVAT/CENVAT) kept for transition and legacy matters.',
     submenus: ['Historical timeline', 'Pre-GST central Acts', 'Pre-GST state Acts', 'Transition provisions', 'Legacy proceedings'],
   },
   {
     id: '05',
     label: 'State GST Intelligence',
     view: 'State GST Intelligence',
+    description: 'All 28 states and 8 Union Territories: coverage, comparison, state notifications and case law.',
     submenus: ['Jurisdiction master', 'Coverage dashboard', 'State comparison', 'State notifications', 'State case law'],
   },
   {
     id: '06',
     label: 'Legal Research & Remedies',
     view: 'Legal Research & Remedies',
+    description: 'Source-backed research drafts, remedies and the law as it applied on a date. Drafts need professional review.',
     submenus: ['AI GST research', 'Research runs', 'Research citations', 'Remedy catalogue', 'Remedy analyses', 'Law as of date'],
   },
   {
     id: '07',
     label: 'GST Calculation Engine',
     view: 'GST Calculation Engine',
-    submenus: ['Tax calculator', 'Calculation runs', 'HSN / SAC classifications', 'Tax rates', 'Rate resolution log'],
+    description: 'Deterministic tax, rate, interest and late-fee calculations with the rate source and rule version.',
+    submenus: ['Tax calculator', 'Calculation runs', 'Invoice register', 'HSN / SAC classifications', 'Tax rates', 'Rate resolution log'],
   },
   {
     id: '08',
     label: 'Returns & Reconciliation',
     view: 'Returns & Reconciliation',
+    description: 'Return calendar, compliance tasks, GSTR-2B reconciliation from Excel and ITC analysis.',
     submenus: ['Return calendar', 'Compliance tasks', 'GSTR-2B reconciliation', 'ITC analysis', 'Interest & late fee'],
   },
   {
     id: '09',
     label: 'Notice Intelligence',
     view: 'Notice Intelligence',
+    description: 'Upload a notice (scans read with OCR), extract its fields, analyse limitation and exposure, and draft a reply for review.',
     submenus: ['Notice register', 'Allegation matrix', 'Limitation analysis', 'Draft replies', 'Exposure calculation'],
   },
   {
     id: '10',
     label: 'Litigation & Appeals',
     view: 'Litigation & Appeals',
+    description: 'Appeals, pre-deposit, forum hierarchy, judgments and how each precedent has been treated.',
     submenus: ['Appeal tracker', 'Pre-deposit calculator', 'Forum hierarchy', 'Judgment library', 'Precedent treatment'],
   },
   {
     id: '11',
     label: 'Automatic Legal Updates',
     view: 'Automatic Legal Updates',
+    description: 'Ingest official documents, detect changes, analyse impact and publish only after expert approval.',
     submenus: ['Update queue', 'Monitored sources', 'Change detection', 'Impact analysis', 'Publication states'],
   },
   {
     id: '12',
     label: 'Auditor & Expert Panel',
     view: 'Auditor & Expert Panel',
+    description: 'Verified reviewers, review cases and decisions. Nothing is published or approved without a recorded decision.',
     submenus: ['Expert profiles', 'Review cases', 'Expert reviews', 'Certification dashboard', 'Conflict declarations'],
   },
   {
     id: '13',
     label: 'MCP Integrations',
     view: 'MCP Integrations',
+    description: 'The private MCP server other AI Legal modules use: tools, contracts, invocation log and guarded tools.',
     submenus: ['MCP tool catalogue', 'Tool contracts', 'Invocation log', 'Internal AI Legal connectivity', 'Guarded tools'],
   },
   {
     id: '14',
     label: 'Audit & Validation Reports',
     view: 'Audit & Validation Reports',
+    description: '100-dimension audit runs and findings, multi-agent reasoning and the immutable audit log.',
     submenus: ['Audit runs', 'Audit findings', '100D analysis', 'Multi-agent reasoning', 'Audit event log'],
   },
   {
     id: '15',
     label: 'Engine Configuration',
     view: 'Engine Configuration',
+    description: 'Rounding, interest, ITC limits, review policy, retrieval settings, knowledge graph and requirement traceability.',
     submenus: ['Engine settings', 'Rounding & precision policy', 'RAG configuration', 'Knowledge graph', 'Requirement traceability'],
   },
 ]

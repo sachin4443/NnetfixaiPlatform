@@ -117,7 +117,7 @@ export function CommandView({ insights, onNavigate, onRefresh, scope }: ViewProp
           <Card>
             <CardHeader title="Jurisdiction coverage" subtitle="States, union territories and the central jurisdiction under monitoring." icon={MapPin} />
             <div className="space-y-3 px-5 py-4">
-              <BarRow label="Registered jurisdictions" value={coverage.total} total={Math.max(coverage.expected, coverage.total)} tone="info" />
+              <BarRow label="Registered jurisdictions" value={coverage.total} total={37} tone="info" />
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-lg bg-slate-50 px-3 py-2"><span className="font-bold tabular-nums text-[#102d4b]">{coverage.states}</span> <span className="text-slate-500">states</span></div>
                 <div className="rounded-lg bg-slate-50 px-3 py-2"><span className="font-bold tabular-nums text-[#102d4b]">{coverage.unionTerritories}</span> <span className="text-slate-500">UTs</span></div>

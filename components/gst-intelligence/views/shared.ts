@@ -99,3 +99,32 @@ export async function postResearch(body: Record<string, unknown>, scope: string)
   if (!response.ok) throw new Error(payload?.error ?? 'The research run could not be completed')
   return payload
 }
+
+/** Reads stored rows of one registry entity (columns keyed by database column). */
+export function useRecords<T = Record<string, unknown>>(entity: string, scope: string, extra: Record<string, string> = {}) {
+  const params = new URLSearchParams({ entity, pageSize: '100', ...extra })
+  const { data, error, isLoading, mutate } = useSWR<{ rows: T[]; total: number }>(
+    `/api/gst-intelligence/records?${params.toString()}${scope ? `&${scope.slice(1)}` : ''}`,
+    fetcher,
+    { keepPreviousData: true },
+  )
+  return { rows: data?.rows ?? [], total: data?.total ?? 0, error, isLoading, refresh: () => void mutate() }
+}
+
+/** POSTs JSON or a form to a GST workflow route and returns the parsed body. */
+export async function postGst<T = Record<string, unknown>>(path: string, body: Record<string, unknown> | FormData): Promise<T> {
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: isForm ? undefined : { 'content-type': 'application/json' },
+    body: isForm ? body : JSON.stringify(body),
+  })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(payload?.error ?? payload?.message ?? 'The request could not be completed')
+  return payload as T
+}
+
+/** Plain list of warnings returned by an engine. */
+export function warningList(warnings: string[] | undefined): string[] {
+  return (warnings ?? []).filter(Boolean)
+}

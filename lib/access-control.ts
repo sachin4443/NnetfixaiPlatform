@@ -152,6 +152,8 @@ const READ_ONLY_POSTS = [
   '/api/graphql',
   '/api/rag/search',
   '/api/gst-intelligence/calculate',
+  '/api/gst-intelligence/research',
+  '/api/gst-intelligence/mcp',
   '/api/property-intelligence/ask',
   '/api/email-intelligence/ask',
   '/api/email-intelligence/search',
@@ -170,6 +172,8 @@ export function apiRuleFor(method: string, pathname: string): ApiRule {
   if (/\/export(\/|$)/.test(path)) return { surface, action: 'export' }
   if (/\/import(\/|$)/.test(path)) return { surface, action: 'import' }
   if (path === '/api/finance/pdf') return { surface, action: 'print' }
+  // GST publication and reviewer decisions are approvals.
+  if (verb === 'POST' && (path === '/api/gst-intelligence/updates/publish' || path === '/api/gst-intelligence/reviews/decision')) return { surface, action: 'approve' }
   if (verb !== 'GET' && verb !== 'HEAD') {
     if (READ_ONLY_POSTS.includes(path)) return { surface, action: 'view' }
     // Showing a masked number in full is a read; the route itself needs Edit on salary & bank.

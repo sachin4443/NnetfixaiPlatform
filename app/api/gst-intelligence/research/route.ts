@@ -16,6 +16,8 @@ import {
 } from '@/lib/gst-intelligence/engines'
 import { RESEARCH_ANSWER_PARTS } from '@/lib/gst-intelligence/constants'
 import { withTenant } from '@/lib/db/tenant-context'
+import { buildResearchDraft } from '@/lib/gst-intelligence/workflows'
+import { embeddingsConfigured as aiConfigured } from '@/lib/rag'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -128,14 +130,15 @@ async function handlePOST(request: NextRequest) {
 
   await ensureGstSchema()
 
-  const body = (await request.json().catch(() => null)) as Body | null
-  const question = String(body?.question ?? '').trim().slice(0, 2000)
+  const body = ((await request.json().catch(() => null)) ?? {}) as Body
+  const question = String(body.question ?? '').trim().slice(0, 2000)
   if (question.length < 3) {
     return NextResponse.json({ error: 'Ask a GST question of at least three characters' }, { status: 400 })
   }
 
   const searchParams = request.nextUrl.searchParams
-  const context = crudContext(actor, searchParams)
+  const scope = crudContext(actor, searchParams)
+  const context = { companyId: scope.companyId ?? null, jurisdictionCode: scope.jurisdictionCode ?? null }
   const engine = engineActor(actor, context.companyId)
 
   const asOfDate = optionalString(body.asOfDate) ?? optionalString(body.transactionDate) ?? new Date().toISOString().slice(0, 10)
@@ -205,17 +208,39 @@ async function handlePOST(request: NextRequest) {
   const evidence = sections.join('\n')
   const evidenceLines = evidence.split('\n').length
 
-  try {
-    const { text: answer } = await generateText({
-      model: MODEL,
-      instructions: INSTRUCTIONS,
-      prompt: `SCOPE\nCompany: ${context.companyId ?? 'all companies in the workspace'}\nJurisdiction: ${context.jurisdictionCode ?? 'all jurisdictions'}\nLaw resolved as of: ${asOfDate}\n\nEVIDENCE PACK (${evidenceLines} lines, produced by deterministic engines over the caller's own records)\n${evidence}\n\nQUESTION\n${question}\n\nDISCLAIMER (append verbatim at the end)\n${DISCLAIMER}`,
-    })
+  // A language model is used only when one is configured; otherwise (the
+  // private default) the answer is assembled from the engines and sources.
+  let modelAnswer: string | null = null
+  let modelId: string | null = null
+  if (aiConfigured()) {
+    try {
+      const { text } = await generateText({
+        model: MODEL,
+        instructions: INSTRUCTIONS,
+        prompt: `SCOPE\nCompany: ${context.companyId ?? 'all companies in the workspace'}\nJurisdiction: ${context.jurisdictionCode ?? 'all jurisdictions'}\nLaw resolved as of: ${asOfDate}\n\nEVIDENCE PACK (${evidenceLines} lines, produced by deterministic engines over the caller's own records)\n${evidence}\n\nQUESTION\n${question}\n\nDISCLAIMER (append verbatim at the end)\n${DISCLAIMER}`,
+      })
+      modelAnswer = text
+      modelId = MODEL
+    } catch (error) {
+      engineErrors.push(`Language model unavailable, answer built from the engines: ${error instanceof Error ? error.message.slice(0, 120) : 'error'}`)
+    }
+  }
 
+  try {
+    const draft = await buildResearchDraft(actor, {
+      question,
+      companyId: context.companyId,
+      jurisdictionCode: context.jurisdictionCode,
+      asOfDate,
+      disputedAmount,
+      modelAnswer,
+      modelId,
+    })
     return NextResponse.json({
-      answer,
+      ...draft,
+      answer: draft.answer,
       disclaimer: DISCLAIMER,
-      model: MODEL,
+      model: modelId ?? 'deterministic-engines (no language model)',
       asOfDate,
       enginesRun,
       engineErrors,
@@ -224,8 +249,8 @@ async function handlePOST(request: NextRequest) {
       answerParts: [...RESEARCH_ANSWER_PARTS],
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'The research run could not be completed'
-    return NextResponse.json({ error: message }, { status: 502 })
+    console.error('GST research failed:', error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'The research run could not be completed' }, { status: 500 })
   }
 }
 

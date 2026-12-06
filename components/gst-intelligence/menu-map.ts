@@ -51,11 +51,13 @@ const SPECIAL: Record<string, SpecialView> = {
   'GST Calculation Engine|Tax calculator': 'calculator',
 
   // 08 Returns & Reconciliation
+  'Returns & Reconciliation|Return calendar': 'returns',
   'Returns & Reconciliation|GSTR-2B reconciliation': 'returns',
   'Returns & Reconciliation|ITC analysis': 'returns',
   'Returns & Reconciliation|Interest & late fee': 'calculator',
 
   // 09 Notice Intelligence
+  'Notice Intelligence|Notice register': 'notice',
   'Notice Intelligence|Limitation analysis': 'notice',
   'Notice Intelligence|Exposure calculation': 'notice',
   'Notice Intelligence|Draft replies': 'notice',
@@ -65,10 +67,13 @@ const SPECIAL: Record<string, SpecialView> = {
   'Litigation & Appeals|Forum hierarchy': 'appeal',
 
   // 11 Automatic Legal Updates
+  'Automatic Legal Updates|Update queue': 'updates',
   'Automatic Legal Updates|Change detection': 'updates',
+  'Automatic Legal Updates|Publication states': 'updates',
   'Automatic Legal Updates|Impact analysis': 'updates',
 
   // 12 Auditor & Expert Panel
+  'Auditor & Expert Panel|Review cases': 'certification',
   'Auditor & Expert Panel|Certification dashboard': 'certification',
   'Auditor & Expert Panel|Conflict declarations': 'certification',
 

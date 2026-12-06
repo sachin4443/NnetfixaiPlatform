@@ -1857,6 +1857,7 @@ export async function computeLawAsOf(input: { ownerUserId: string; asOfDate: str
   amendmentsInForce: { id: string; reference: string; type: string; effectiveFrom: string | null; summary: string | null; retrospective: boolean }[]
   notificationsInForce: { code: string; number: string; title: string; kind: string; effectiveFrom: string | null; jurisdictionCode: string | null }[]
   provisionsInForce: number
+  provisions: { id: string; reference: string; heading: string; documentCode: string; versionNumber: number | null; versionFrom: string | null; versionTo: string | null; verification: string; wording: string }[]
   warnings: string[]
 }> {
   const jurisdictionCode = input.jurisdictionCode ?? 'IN-CENTRAL'
@@ -1894,14 +1895,32 @@ export async function computeLawAsOf(input: { ownerUserId: string; asOfDate: str
         order by effective_from desc limit 60`,
   )
 
+  // A provision carries no validity window of its own: its wording lives in
+  // provision_versions. A provision is in force on the date when its document
+  // is, and when it either has no recorded version yet or one version covers
+  // that date. The covering version is returned so the wording is the one that
+  // applied then, not today's.
   const provisions = await query(
-    sql`select count(*)::int as total from gst.legal_provisions p
+    sql`select p.id, p.provision_reference, p.heading, d.document_code,
+               v.version_number, v.effective_from as version_from, v.effective_to as version_to,
+               v.verification_status, left(coalesce(v.operative_text, p.notes, ''), 240) as wording
+        from gst.legal_provisions p
         join gst.legal_documents d on d.id = p.document_id
+        left join lateral (
+          select pv.version_number, pv.effective_from, pv.effective_to, pv.verification_status, pv.operative_text
+          from gst.provision_versions pv
+          where pv.provision_id = p.id
+            and pv.effective_from <= ${asOfDate}::date
+            and (pv.effective_to is null or pv.effective_to > ${asOfDate}::date)
+          order by pv.effective_from desc limit 1
+        ) v on true
         where p.owner_user_id = ${input.ownerUserId}
-          and (p.effective_from is null or p.effective_from <= ${asOfDate}::date)
-          and (p.effective_to is null or p.effective_to > ${asOfDate}::date)
           and (d.effective_from is null or d.effective_from <= ${asOfDate}::date)
-          and (d.effective_to is null or d.effective_to > ${asOfDate}::date)`,
+          and (d.effective_to is null or d.effective_to > ${asOfDate}::date)
+          and (v.version_number is not null
+               or not exists (select 1 from gst.provision_versions x where x.provision_id = p.id))
+        order by d.document_code asc, p.ordinal asc nulls last
+        limit 400`,
   )
 
   const warnings: string[] = []
@@ -1934,7 +1953,18 @@ export async function computeLawAsOf(input: { ownerUserId: string; asOfDate: str
       effectiveFrom: date(row.effective_from),
       jurisdictionCode: row.jurisdiction_code ? str(row.jurisdiction_code) : null,
     })),
-    provisionsInForce: num(provisions[0]?.total),
+    provisionsInForce: provisions.length,
+    provisions: provisions.slice(0, 150).map((row) => ({
+      id: str(row.id),
+      reference: str(row.provision_reference),
+      heading: str(row.heading),
+      documentCode: str(row.document_code),
+      versionNumber: row.version_number === null || row.version_number === undefined ? null : num(row.version_number),
+      versionFrom: date(row.version_from),
+      versionTo: date(row.version_to),
+      verification: row.verification_status ? str(row.verification_status) : 'NO_VERSION_RECORDED',
+      wording: str(row.wording),
+    })),
     warnings,
   }
 }

@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { createHash } from 'node:crypto'
 import { put } from '@/lib/storage'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -40,7 +41,7 @@ const ALL_DOCUMENT_TYPES: readonly string[] = DOCUMENT_TAXONOMY.flatMap((group) 
  */
 export async function POST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const form = await request.formData().catch(() => null)
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const searchParams = request.nextUrl.searchParams
@@ -134,7 +135,7 @@ export async function GET(request: NextRequest) {
 /** Records the approval decision on an uploaded document. */
 export async function PATCH(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null

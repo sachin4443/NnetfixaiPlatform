@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * they can monitor delivery failures.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -87,7 +87,7 @@ export async function GET(request: Request) {
 
 /** PATCH /api/email-intelligence/notifications — mark read, acknowledge, or retry delivery. */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

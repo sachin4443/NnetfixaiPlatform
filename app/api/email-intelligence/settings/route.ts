@@ -74,7 +74,7 @@ function sanitizeSettingsObject(value: unknown): Record<string, unknown> | null 
 
 /** PATCH /api/email-intelligence/settings — configuration change, restricted and audited. */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may change Email Intelligence settings.')

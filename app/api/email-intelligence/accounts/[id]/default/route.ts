@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> }
 
 /** POST /api/email-intelligence/accounts/:id/default — the mailbox replies and n8n sends go out from. */
 export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()

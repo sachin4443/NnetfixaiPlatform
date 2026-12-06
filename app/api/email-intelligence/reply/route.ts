@@ -26,7 +26,7 @@ const EDIT_ACTIONS: ReplyEditAction[] = [
  * context. Any other `action` edits an existing draft.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -198,7 +198,7 @@ export async function POST(request: Request) {
 
 /** GET /api/email-intelligence/reply?messageId=... — existing drafts for a message. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {

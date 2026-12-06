@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
  * is not exposed to general staff.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canManageSecurity(actor)) return forbidden('Only Super Admin, Admin or IT Administrator may read the Email Intelligence audit trail.')

@@ -18,7 +18,7 @@ export const maxDuration = 120
  * it was built from so a reviewer can open the source and verify the claim.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

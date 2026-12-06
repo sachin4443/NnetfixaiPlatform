@@ -7,7 +7,7 @@ import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterComp
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
 import { isOrganizationFilePath } from '@/lib/organization-master-validation'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 type DatabaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -275,7 +275,7 @@ async function writeAudit(input: {
 
 export async function GET(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
 
   const params = new URL(request.url).searchParams
   const resource = params.get('resource') ?? 'companies'
@@ -325,8 +325,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await readBody(request)
   await ensureGroupCompanyLink()
   const companyRequest = companyRequestSchema.safeParse(body)
@@ -391,8 +390,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await readBody(request)
   await ensureGroupCompanyLink()
   const companyRequest = companyMutationSchema.safeParse(body)
@@ -467,8 +465,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can modify organization records.', 403)
+  if (!user) return apiAuthError(request)
   const params = new URL(request.url).searchParams
   const parsed = deleteRequestSchema.safeParse({ resource: params.get('resource'), id: params.get('id'), organizationId: params.get('organizationId'), section: params.get('section') })
   if (!parsed.success) return jsonError('A valid record, organization and tab are required.', 400)

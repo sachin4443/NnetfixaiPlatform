@@ -4,7 +4,7 @@ import mammoth from 'mammoth'
 import { PDFParse } from 'pdf-parse'
 import { pathToFileURL } from 'node:url'
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
 import { db } from '@/lib/db/index'
 import { ragDocumentChunks, ragDocuments } from '@/lib/db/schema'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
@@ -18,9 +18,10 @@ const rootRequire = createRequire(`${process.cwd()}/package.json`)
 const pdfParseRequire = createRequire(rootRequire.resolve('pdf-parse'))
 const pdfWorkerUrl = pathToFileURL(pdfParseRequire.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href
 
+/** Workspace owner's id when the caller may make this request, else null. */
 async function getUserId(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers })
-  return session?.user?.id ?? null
+  const user = await requireApiUser(request)
+  return user?.id ?? null
 }
 
 function splitIntoChunks(text: string) {
@@ -65,7 +66,7 @@ async function extractText(file: File, buffer: Buffer) {
 
 export async function GET(request: Request) {
   const userId = await getUserId(request)
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!userId) return apiAuthError(request)
   const result = await db
     .select({
       id: ragDocuments.id,
@@ -95,7 +96,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const userId = await getUserId(request)
-  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!userId) return apiAuthError(request)
   const formData = await request.formData()
   const file = formData.get('file')
   if (!(file instanceof File)) return NextResponse.json({ error: 'Select a document to upload.' }, { status: 400 })

@@ -24,7 +24,7 @@ const MAX_MESSAGES_PER_REQUEST = 250
  * Message-ID and by content fingerprint, so re-uploading the same archive is safe.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

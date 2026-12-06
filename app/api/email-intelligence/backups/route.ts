@@ -28,7 +28,7 @@ const BACKUP_JOB = 'backup'
 
 /** GET /api/email-intelligence/backups — backup history and restore window. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage backups.')
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
  * it writes over live email records.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage backups.')

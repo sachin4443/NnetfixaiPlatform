@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server'
 import { desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
-import { requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 export async function GET(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return apiAuthError(request)
 
   try {
     const companies = await db

@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
@@ -11,7 +12,7 @@ const CONFIG_KEYS = Object.keys(ENGINE_CONFIG_DEFAULTS) as (keyof typeof ENGINE_
 
 export async function GET(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const result = await db.execute(
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null

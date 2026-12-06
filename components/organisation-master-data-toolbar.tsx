@@ -1,4 +1,5 @@
 'use client'
+import { Can } from '@/components/permissions-provider'
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, BadgeCheck, Check, ChevronDown, CircleAlert, FileText, LoaderCircle, Plus, RefreshCw, Upload, X } from 'lucide-react'
@@ -158,12 +159,12 @@ export function SectionDataToolbar({ sectionKey, label, fields, records, organiz
         {enableImport && (
           <>
             <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" aria-label={`Import ${label} from spreadsheet`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleFile(file) }} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!organizationId} className="inline-flex h-10 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-xs font-semibold text-primary shadow-sm transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50">
+            <Can surface="Organisation records" action="import"><button type="button" onClick={() => fileInputRef.current?.click()} disabled={!organizationId} className="inline-flex h-10 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-xs font-semibold text-primary shadow-sm transition hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50">
               <Upload className="size-4" />Import
-            </button>
+            </button></Can>
           </>
         )}
-        <ToolbarMenu
+        <Can surface="Organisation records" action="export"><ToolbarMenu
           label="Export"
           icon={ArrowDownToLine}
           disabled={!records.length}
@@ -172,7 +173,7 @@ export function SectionDataToolbar({ sectionKey, label, fields, records, organiz
             { key: 'csv', label: 'CSV file', hint: '.csv', onClick: () => runExport('csv') },
             { key: 'pdf', label: 'PDF document', hint: '.pdf', onClick: () => runExport('pdf') },
           ]}
-        />
+        /></Can>
       </div>
 
       {stage !== 'idle' && (

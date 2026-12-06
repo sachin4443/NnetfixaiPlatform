@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sql } from '@/lib/db'
-import { canManageOrgData, requireApiUser } from '@/lib/require-api-user'
+import { canManageOrgData, requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 const documentSchema = z.object({
   companyId: z.string().uuid().optional().nullable(),
@@ -13,7 +13,7 @@ const documentSchema = z.object({
 })
 
 export async function GET(request: Request) {
-  if (!(await requireApiUser(request))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await requireApiUser(request))) return apiAuthError(request)
   const year = new URL(request.url).searchParams.get('assessmentYear')
   const rows = year
     ? await sql`SELECT * FROM company_income_tax_documents WHERE assessment_year = ${year} ORDER BY uploaded_at DESC`
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const account = await requireApiUser(request)
-  if (!account) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!account) return apiAuthError(request)
   if (!(await canManageOrgData(account))) return NextResponse.json({ error: 'Your role does not permit managing tax documents.' }, { status: 403 })
   const body = await request.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 })

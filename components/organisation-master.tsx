@@ -1,4 +1,5 @@
 'use client'
+import { Can } from '@/components/permissions-provider'
 
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import useSWR, { mutate } from 'swr'
@@ -716,7 +717,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
           <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">Company ID (GC-0001) and Group Code (GRP000001) are generated automatically. Client organisations are then added under their group — manually or by Excel import.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setImportDialog('groups')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-cyan-200 hover:text-primary"><Upload className="size-4" />Import group companies</button>
+          <Can surface="Organisation records" action="import"><button type="button" onClick={() => setImportDialog('groups')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-cyan-200 hover:text-primary"><Upload className="size-4" />Import group companies</button></Can>
           <button type="button" onClick={() => { setGroupEditingId(null); setGroupForm(blankGroupForm); setGroupError(''); setGroupManageOpen(true) }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-cyan-700"><Plus className="size-4" />Register group company</button>
         </div>
       </div>
@@ -736,9 +737,9 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
             </button>
             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
               <button type="button" onClick={() => startCompanyEdit(undefined, group)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-white transition hover:bg-cyan-700"><Plus className="size-3.5" />Add company</button>
-              <button type="button" onClick={() => { setActiveGroupId(group.id); setImportDialog('companies') }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-cyan-200 hover:text-primary"><Upload className="size-3.5" />Import</button>
+              <Can surface="Organisation records" action="import"><button type="button" onClick={() => { setActiveGroupId(group.id); setImportDialog('companies') }} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-cyan-200 hover:text-primary"><Upload className="size-3.5" />Import</button></Can>
               <button type="button" onClick={() => { setGroupEditingId(group.id); setGroupForm({ companyName: group.companyName, groupName: group.groupName ?? '', parentCompanyName: group.parentCompanyName ?? '', entityType: group.entityType ?? '', pan: group.pan ?? '', gstin: group.gstin ?? '', registeredAddress: group.registeredAddress ?? '', city: group.city ?? '', state: group.state ?? '', pinCode: group.pinCode ?? '', country: group.country ?? 'India', contactPerson: group.contactPerson ?? '', contactNumber: group.contactNumber ?? '', email: group.email ?? '', website: group.website ?? '', groupStructureType: group.groupStructureType ?? '', incorporationDetails: group.incorporationDetails ?? '', remarks: group.remarks ?? '', status: group.status }); setGroupError(''); setGroupManageOpen(true) }} aria-label={`Edit ${group.companyName}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:border-cyan-200 hover:text-primary"><Pencil className="size-3.5" />Edit</button>
-              <button type="button" onClick={() => deleteGroupCompany(group)} aria-label={`Delete ${group.companyName}`} className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-rose-600 transition hover:bg-rose-50"><Trash2 className="size-3.5" /></button>
+              <Can surface="Organisation records" action="delete"><button type="button" onClick={() => deleteGroupCompany(group)} aria-label={`Delete ${group.companyName}`} className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-rose-600 transition hover:bg-rose-50"><Trash2 className="size-3.5" /></button></Can>
             </div>
           </article>
         })}
@@ -760,7 +761,7 @@ export function OrganisationMaster({ onAction }: { onAction: (message: string) =
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {activeCompany && <><span className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">{activeCompany.companyCode}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ring-1 ${statusStyle(activeCompany.status ?? 'Active')}`}>{activeCompany.status ?? 'Active'}</span></>}
-          <button type="button" onClick={() => setImportDialog('companies')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 text-xs font-semibold text-primary shadow-sm transition hover:bg-cyan-100"><Upload className="size-4" />Import companies</button>
+          <Can surface="Organisation records" action="import"><button type="button" onClick={() => setImportDialog('companies')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-4 text-xs font-semibold text-primary shadow-sm transition hover:bg-cyan-100"><Upload className="size-4" />Import companies</button></Can>
         </div>
       </div>
       {activeCompany ? <p className="mt-3 text-[11px] text-slate-500">Every record you save on any tab stores <span className="font-semibold text-[#102d4b]">{activeCompany.legalName} ({activeCompany.companyCode})</span>{activeGroupCompany ? <> under group <span className="font-semibold text-[#102d4b]">{activeGroupCompany.companyName} ({activeGroupCompany.groupCode ?? activeGroupCompany.companyId})</span></> : <> · <span className="font-semibold text-amber-700">no group company linked yet</span> — link one from Edit profile</>} and <span className="font-semibold text-[#102d4b]">FY {groupFy}</span>.</p> : <p className="mt-3 text-[11px] text-slate-500">Select an organisation to save its tab records. Group companies are linked to each organisation from its profile.</p>}

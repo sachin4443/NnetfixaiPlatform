@@ -3,7 +3,7 @@ import { buildSchema, graphql } from 'graphql'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db/index'
 import { organizationMasterAuditLogs, organizationMasterCompanies, organizationMasterSectionTables } from '@/lib/db/schema'
-import { requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 export const dynamic = 'force-dynamic'
 
@@ -80,7 +80,7 @@ function serializeRecordData(data: Record<string, unknown>) {
 
 export async function POST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return NextResponse.json({ errors: [{ message: 'Unauthorized' }] }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
+  if (!user) return apiAuthError(request)
 
   const contentLength = Number(request.headers.get('content-length') ?? 0)
   if (contentLength > 64_000) return NextResponse.json({ errors: [{ message: 'GraphQL request is too large.' }] }, { status: 413, headers: { 'Cache-Control': 'no-store' } })

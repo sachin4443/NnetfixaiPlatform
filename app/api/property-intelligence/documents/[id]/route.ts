@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { del, get as readPrivate } from '@/lib/storage'
 import { NextResponse, type NextRequest } from 'next/server'
 import { sql } from 'drizzle-orm'
@@ -28,7 +29,7 @@ async function loadDocument(id: string, ownerUserId: string) {
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return new Response(null, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const { id } = await context.params
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const { id } = await context.params

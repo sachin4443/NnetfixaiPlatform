@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic'
  * entities actually have correspondence attached.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
 
 /** POST /api/email-intelligence/companies — email volume for one company. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {

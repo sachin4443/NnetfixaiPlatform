@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * caller's category scope so reports cannot leak restricted correspondence.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

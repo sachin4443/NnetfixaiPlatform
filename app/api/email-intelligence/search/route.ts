@@ -22,7 +22,7 @@ export const maxDuration = 60
  * semantic search cannot leak mail the user may not read.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

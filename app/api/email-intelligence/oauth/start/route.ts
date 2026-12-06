@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic'
  * redirects to the provider consent screen.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may connect a mailbox.')

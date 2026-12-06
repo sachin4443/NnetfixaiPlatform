@@ -23,7 +23,7 @@ type CheckResult = { status: 'pass' | 'fail' | 'skipped'; detail: string; latenc
  * account so the settings screen can show the last known health.
  */
 export async function POST(_request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may test a mailbox connection.')

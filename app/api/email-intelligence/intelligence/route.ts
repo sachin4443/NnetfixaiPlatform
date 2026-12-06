@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
  * the dashboard always match what the user can actually open.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

@@ -18,7 +18,7 @@ export const maxDuration = 300
  * actually returns what a role is allowed to see.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
  * Restricted to configuration roles because it consumes embedding tokens.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may rebuild the email knowledge index.')

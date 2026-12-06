@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { deleteRecord, getRecord, updateRecord } from '@/lib/property-intelligence/crud'
@@ -11,7 +12,7 @@ type RouteContext = { params: Promise<{ entity: string; id: string }> }
 
 export async function GET(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const { entity, id } = await context.params
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const { entity, id } = await context.params
@@ -44,7 +45,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const { entity, id } = await context.params

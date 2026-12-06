@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * never page into Legal or HR mail even by crafting query parameters.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -126,7 +126,7 @@ export async function GET(request: Request) {
 
 /** POST /api/email-intelligence/messages — manual single-message ingestion. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {

@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   const providerError = url.searchParams.get('error_description') ?? url.searchParams.get('error')
   if (providerError) return finish(request, { ok: false, message: `The provider declined the sign-in: ${providerError}` })
 
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return finish(request, { ok: false, message: 'Your session expired. Sign in to NETFIX and try again.' })
   const { actor } = context
 

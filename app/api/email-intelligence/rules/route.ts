@@ -130,7 +130,7 @@ function validateRule(body: Record<string, unknown>, partial: boolean, existingO
 
 /** POST /api/email-intelligence/rules — create a rule, or seed the defaults on demand. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage automation rules.')
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
 
 /** PATCH /api/email-intelligence/rules — update or delete a rule. */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may manage automation rules.')

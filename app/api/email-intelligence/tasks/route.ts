@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/tasks — action items and deadlines extracted from email. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -95,7 +95,7 @@ export async function GET(request: Request) {
 
 /** PATCH /api/email-intelligence/tasks — update status, owner, due date or delete. */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

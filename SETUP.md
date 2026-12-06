@@ -49,6 +49,15 @@ The Property, GST and Email Intelligence modules have their own tables (74 in
 existing database run `pnpm db:modules` once. It only creates what is missing.
 Totals afterwards: `public` 127, `gst` 45, `netfix_finance` 6.
 
+### User rights (who may delete, export, print ...)
+
+In the app: **Administration > User rights > Users**:
+1. Add a user.
+2. Open the user and set a login password. This activates them.
+3. Use **Rights for ...** to give or take away View, Add, Edit, Delete, Approve, Export, Import, Print or Manage settings, per module.
+
+Role rights are set under **Roles & permissions**. A user's own Allow / Deny wins over the role. The server enforces every right; a refused action returns a 403 with the reason. Users you add work on the same company data as you.
+
 ### Change the admin login
 
 In the project folder, as administrator:

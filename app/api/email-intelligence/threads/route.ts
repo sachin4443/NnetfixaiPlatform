@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/threads — conversation list, permission scoped. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 
 /** POST /api/email-intelligence/threads — full message list for one thread. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

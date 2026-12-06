@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 /** GET /api/email-intelligence/n8n/workflow — importable n8n workflow JSON, pre-wired to this workspace. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   try {
     await ensureEmailIntelligenceSchema()

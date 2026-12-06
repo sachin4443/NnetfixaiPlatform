@@ -48,7 +48,7 @@ const PUBLIC_COLUMNS = {
 
 /** GET /api/email-intelligence/accounts/:id — account detail plus per-account stats. */
 export async function GET(_request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -132,7 +132,7 @@ export async function GET(_request: Request, { params }: Params) {
  * the vault; the value is never persisted to the database or the audit trail.
  */
 export async function PATCH(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may change a mailbox connection.')
@@ -242,7 +242,7 @@ export async function PATCH(request: Request, { params }: Params) {
  * history survives so a re-connection does not lose the archive.
  */
 export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may disconnect a mailbox.')

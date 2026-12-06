@@ -19,7 +19,7 @@ type Params = { params: Promise<{ id: string }> }
  * identical records.
  */
 export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db/index'
 import { groupCompanyMaster, organizationMasterCompanies } from '@/lib/db/schema'
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
-import { requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 const optionalText = (maximum: number) =>
   z.string().trim().max(maximum).optional().transform((value) => value || null)
@@ -75,7 +75,7 @@ async function nextGroupCode(ownerUserId: string) {
 
 export async function GET(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   await ensureGroupCompanyLink()
   const [companies, links] = await Promise.all([
     db
@@ -96,7 +96,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   await ensureGroupCompanyLink()
   const body = await request.json().catch(() => null)
   const parsed = groupCompanySchema.safeParse(body)
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) return jsonError('Enter valid group company details.', 400, parsed.error.flatten())
@@ -145,7 +145,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
+  if (!user) return apiAuthError(request)
   const id = new URL(request.url).searchParams.get('id')
   if (!id || !z.string().uuid().safeParse(id).success) return jsonError('A valid id is required.', 400)
   await ensureGroupCompanyLink()

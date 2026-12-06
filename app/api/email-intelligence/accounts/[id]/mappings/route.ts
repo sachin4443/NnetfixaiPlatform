@@ -18,7 +18,7 @@ type Params = { params: Promise<{ id: string }> }
  * available to map so the editor can render one request's worth of options.
  */
 export async function GET(_request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(_request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -77,7 +77,7 @@ export async function GET(_request: Request, { params }: Params) {
  * a duplicate row.
  */
 export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may map a mailbox to a company.')
@@ -157,7 +157,7 @@ export async function POST(request: Request, { params }: Params) {
 
 /** DELETE /api/email-intelligence/accounts/:id/mappings?companyId=… — removes one mapping. */
 export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden('Only Super Admin, Admin, CEO or IT Administrator may remove a mailbox company mapping.')

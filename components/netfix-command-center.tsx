@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { PermissionsProvider } from '@/components/permissions-provider'
 import { OrganisationDashboard } from './organisation-dashboard'
 import { OrganisationMaster } from './organisation-master'
 import { AdditionalDocuments } from './additional-documents'
@@ -361,6 +362,7 @@ export function NetfixCommandCenter({ user }: { user: { name: string; email: str
   const openNotice = (message: string) => setNotice(message)
 
   return (
+    <PermissionsProvider>
     <div className="app-shell min-h-screen bg-background text-foreground">
       <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200 lg:flex lg:flex-col ${collapsed ? 'w-[76px]' : 'w-[246px]'}`}>
         <div className="flex h-[72px] items-center gap-3 border-b border-slate-100 px-5"><BrandMark />{!collapsed && <div><div className="text-[14px] font-bold tracking-[0.12em] text-[#08233f]">NETFIX<span className="text-cyan-500">AI</span></div><div className="text-[9px] font-semibold uppercase tracking-[0.17em] text-slate-400">MARG intelligence</div></div>}</div>
@@ -394,5 +396,6 @@ export function NetfixCommandCenter({ user }: { user: { name: string; email: str
 
       {assistantOpen && <div className="fixed inset-0 z-50 flex items-end justify-end bg-[#08233f]/15 p-4 backdrop-blur-[2px] sm:p-7" onClick={() => setAssistantOpen(false)}><section className="w-full max-w-[430px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_70px_rgba(8,35,63,0.22)]" onClick={(event) => event.stopPropagation()}><div className="flex items-center gap-3 border-b border-slate-100 bg-[#08233f] p-5 text-white"><div className="flex size-9 items-center justify-center rounded-xl bg-cyan-400/15 text-cyan-300"><Sparkles className="size-4" /></div><div><div className="text-sm font-bold">AI Chief of Staff</div><div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-300"><span className="size-1.5 rounded-full bg-emerald-400" />Private workspace · source-grounded</div></div><button onClick={() => setAssistantOpen(false)} className="ml-auto rounded-lg p-1.5 text-slate-300 hover:bg-white/10" aria-label="Close assistant"><X className="size-4" /></button></div><div className="flex flex-col gap-4 p-5"><div className="rounded-xl bg-[#f5f9fc] p-4 text-[12px] leading-5 text-slate-600"><span className="font-semibold text-[#173a5b]">Today&apos;s brief:</span> MARG-GST-2026-0042 has the nearest deadline. I also found 3 contradictions across the reply and ledger that need advocate review.</div><div className="flex flex-col gap-2">{['What requires attention today?', 'Show me the missing evidence', 'Summarise high-risk matters'].map((prompt) => <button key={prompt} onClick={() => { setQuery(prompt); setSent(false) }} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-left text-[11px] font-medium text-slate-600 hover:border-cyan-200 hover:bg-cyan-50/40"><MessageSquareText className="size-3.5 text-primary" />{prompt}<ChevronRight className="ml-auto size-3 text-slate-300" /></button>)}</div>{sent && <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800"><span className="font-semibold">Netfix:</span> I&apos;ll ground this answer in your connected case files, verified law sources and audit trail. Human review is required before any external communication.</div>}<div className="flex items-center gap-2 rounded-xl border border-slate-200 p-2 focus-within:border-cyan-400 focus-within:ring-4 focus-within:ring-cyan-500/10"><input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229 && query.trim()) { setSent(true) } }} placeholder="Ask about your matters..." className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none placeholder:text-slate-400" /><button onClick={() => query.trim() && setSent(true)} className="flex size-8 items-center justify-center rounded-lg bg-primary text-white hover:bg-cyan-700" aria-label="Send question"><Send className="size-3.5" /></button></div><div className="flex items-center gap-1.5 text-[9px] text-slate-400"><CircleHelp className="size-3" />AI outputs are assistive, source-linked and never a guaranteed legal outcome.</div></div></section></div>}
     </div>
+    </PermissionsProvider>
   )
 }

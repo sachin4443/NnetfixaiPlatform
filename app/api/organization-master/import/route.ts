@@ -6,7 +6,7 @@ import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterComp
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { sectionByKey } from '@/lib/organization-master-definitions'
 import { companySchema, compactData, dedupKey, isOrganizationFilePath, makeRecordSchema, searchText, statusFor, titleFor } from '@/lib/organization-master-validation'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 const importRequestSchema = z.object({
   organizationId: z.string().uuid(),
@@ -67,8 +67,7 @@ function ensureImportBatchTable(): Promise<void> {
 
 export async function POST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can import organization records.', 403)
+  if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
   const parsedRequest = importRequestSchema.safeParse(body)
   if (!parsedRequest.success) return jsonError('The import request is invalid.', 400, parsedRequest.error.flatten())

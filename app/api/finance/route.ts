@@ -18,7 +18,7 @@ import {
   matches,
   invoices,
 } from "@/lib/db/finance";
-import { requireApiUser } from "@/lib/require-api-user";
+import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 import { reconcile, mask, financeGroups } from "@/lib/finance-engine";
 const banks = sections.banking,
   fail = (error: string, status = 400) =>
@@ -74,7 +74,7 @@ const scoped = (
 ) => and(eq(t.owner, o), eq(t.company, c));
 export async function GET(req: Request) {
   const user = await requireApiUser(req);
-  if (!user) return fail("Sign in to access finance.", 401);
+  if (!user) return apiAuthError(req);
   const url = new URL(req.url),
     id = url.searchParams.get("company"),
     fy = url.searchParams.get("fy") || "";
@@ -225,7 +225,7 @@ function isAllowedOrigin(origin: string, req: Request): boolean {
 
 export async function POST(req: Request) {
   const user = await requireApiUser(req);
-  if (!user) return fail("Sign in to access finance.", 401);
+  if (!user) return apiAuthError(req);
   const origin = req.headers.get("origin");
   if (origin && !isAllowedOrigin(origin, req)) return fail("Origin not allowed.", 403);
   if (Number(req.headers.get("content-length")) > 4_000_000)

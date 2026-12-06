@@ -19,7 +19,7 @@ export const maxDuration = 120
  * side channel around role-based access.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -114,7 +114,7 @@ export async function GET(request: Request) {
  * Attachment bytes are never executed — only hashed, type-validated and scanned.
  */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 

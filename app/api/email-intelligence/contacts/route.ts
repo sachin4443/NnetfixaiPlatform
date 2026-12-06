@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
  * company they were matched to.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 
 /** PATCH /api/email-intelligence/contacts — correct a contact type, link a company, or flag risk. */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -126,7 +126,7 @@ export async function PATCH(request: Request) {
 
 /** GET a single contact's full communication history. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {

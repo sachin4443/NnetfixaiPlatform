@@ -16,7 +16,7 @@ function callbackUrlOf(request: Request, ownerUserId: string) {
 
 /** GET /api/email-intelligence/n8n — configuration (secret never returned) plus recent runs. */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   try {
@@ -52,7 +52,7 @@ type PutBody = { enabled?: boolean; baseUrl?: string; webhookPath?: string; even
  * generated on first save or on rotation and returned exactly once.
  */
 export async function PUT(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()

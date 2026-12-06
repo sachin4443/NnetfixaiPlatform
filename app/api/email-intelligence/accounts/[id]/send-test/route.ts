@@ -18,7 +18,7 @@ type Params = { params: Promise<{ id: string }> }
  * signed-in user or the mailbox itself so the endpoint cannot be used as a relay.
  */
 export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()

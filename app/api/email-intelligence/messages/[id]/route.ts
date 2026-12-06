@@ -32,7 +32,7 @@ async function loadMessage(ownerUserId: string, id: string) {
 
 /** GET /api/email-intelligence/messages/:id — full intelligence record. */
 export async function GET(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -92,7 +92,7 @@ export async function GET(request: Request, { params }: Params) {
 
 /** PATCH /api/email-intelligence/messages/:id — folder, star, read, labels, legal hold. */
 export async function PATCH(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -147,7 +147,7 @@ export async function PATCH(request: Request, { params }: Params) {
  * Hard delete removes the knowledge chunks and audit-trails the action.
  */
 export async function DELETE(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params
@@ -197,7 +197,7 @@ export async function DELETE(request: Request, { params }: Params) {
 
 /** POST /api/email-intelligence/messages/:id — reprocess through the pipeline. */
 export async function POST(request: Request, { params }: Params) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   const { id } = await params

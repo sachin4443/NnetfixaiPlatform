@@ -3,7 +3,7 @@ import { get as readPrivate } from '@/lib/storage';
 import { z } from "zod";
 import { db } from "@/lib/db/index";
 import { statements } from "@/lib/db/finance";
-import { requireApiUser } from "@/lib/require-api-user";
+import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -24,7 +24,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await requireApiUser(req);
-  if (!user) return new Response(null, { status: 401 });
+  if (!user) return apiAuthError(req);
   const { id } = await params;
   const company = new URL(req.url).searchParams.get("company") || "";
   if (!z.string().uuid().safeParse(id).success)

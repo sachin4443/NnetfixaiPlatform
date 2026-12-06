@@ -87,6 +87,28 @@ export const userRightsGrants = pgTable('user_rights_grants', {
   updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('user_rights_grant_unique').on(table.userId, table.roleId, table.accessSurface, table.permission)])
 
+/** Per-user overrides of role rights (Allow / Deny); userId = workspace owner. */
+export const userRightsMemberGrants = pgTable('user_rights_member_grants', {
+  id: text('id').primaryKey().default(sql`gen_random_uuid()::text`),
+  userId: text('userId').notNull(),
+  memberEmail: text('memberEmail').notNull(),
+  accessSurface: text('accessSurface').notNull(),
+  permission: text('permission').notNull(),
+  decision: text('decision').notNull(),
+  updatedBy: text('updatedBy'),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('user_rights_member_grant_unique').on(table.userId, table.memberEmail, table.accessSurface, table.permission)])
+
+export const userRightsAuditLog = pgTable('user_rights_audit_log', {
+  id: text('id').primaryKey().default(sql`gen_random_uuid()::text`),
+  userId: text('userId').notNull(),
+  actorEmail: text('actorEmail').notNull(),
+  action: text('action').notNull(),
+  target: text('target').notNull(),
+  detail: jsonb('detail'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const organizationMasterCompanies = pgTable('organization_master_companies', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: text('owner_user_id').notNull(),

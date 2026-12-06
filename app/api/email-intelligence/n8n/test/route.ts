@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 /** POST /api/email-intelligence/n8n/test — sends a signed `test.ping` to the configured Webhook node. */
 export async function POST(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canConfigure(actor)) return forbidden()

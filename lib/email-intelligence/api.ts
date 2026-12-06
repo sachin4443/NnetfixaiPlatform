@@ -1,15 +1,14 @@
 import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
-import { user, userRightsDirectoryUsers, userRightsGrants, userRightsRoles } from '@/lib/db/schema'
+import { user, userRightsDirectoryUsers } from '@/lib/db/schema'
 import { auth } from '@/lib/auth'
 import { isInitialAdmin } from '@/lib/require-api-user'
+import { apiRuleFor, deniedMessage, resolveAccess } from '@/lib/access-control'
 import { ROLE_CATEGORY_ACCESS, canonicalNotificationRole } from './constants'
 import { accessibleCategories } from './rag-index'
 
-/** Surface name as it appears in the user-rights access catalog. */
-const EMAIL_INTELLIGENCE_SURFACE = 'Email intelligence'
 
 export type ApiActor = {
   id: string
@@ -27,7 +26,7 @@ export type ApiContext = { ok: true; actor: ApiActor } | { ok: false; response: 
  * category allowlist, so every read path in this module is permission-scoped
  * from the same single source rather than each route re-implementing it.
  */
-export async function requireActor(): Promise<ApiContext> {
+export async function requireActor(request?: Request): Promise<ApiContext> {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user?.id) {
     return { ok: false, response: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) }
@@ -61,21 +60,19 @@ export async function requireActor(): Promise<ApiContext> {
 
   const role = bootstrapAdmin ? 'Super Admin' : canonicalNotificationRole(directory?.role)
 
-  // Enforce an explicit Deny grant on the Email Intelligence surface for the
-  // user's assigned role, so user-rights decisions are not merely advisory.
-  if (!bootstrapAdmin && directory?.role) {
-    const [deniedGrant] = await db.select({ decision: userRightsGrants.decision })
-      .from(userRightsGrants)
-      .innerJoin(userRightsRoles, eq(userRightsGrants.roleId, userRightsRoles.id))
-      .where(and(
-        sql`lower(${userRightsRoles.name}) = ${directory.role.trim().toLowerCase()}`,
-        eq(userRightsGrants.accessSurface, EMAIL_INTELLIGENCE_SURFACE),
-        eq(userRightsGrants.permission, 'view'),
-        eq(userRightsGrants.decision, 'Deny'),
-      ))
-      .limit(1)
-    if (deniedGrant) {
-      return { ok: false, response: NextResponse.json({ error: 'Your role has been denied access to Email Intelligence.' }, { status: 403 }) }
+  // Rights from User Rights (role + per-user Allow / Deny), same rules as every
+  // other module: view, add, edit, delete, export, import, manage settings.
+  if (!bootstrapAdmin) {
+    const access = await resolveAccess(row)
+    let rule = apiRuleFor('GET', '/api/email-intelligence')
+    if (request) {
+      try { rule = apiRuleFor(request.method, new URL(request.url).pathname) } catch { /* keep view */ }
+    }
+    if (!access.active) {
+      return { ok: false, response: NextResponse.json({ error: 'This account is not active. Ask your administrator.' }, { status: 403 }) }
+    }
+    if (rule && !access.can(rule.surface, rule.action)) {
+      return { ok: false, response: NextResponse.json({ error: deniedMessage(rule) }, { status: 403 }) }
     }
   }
 

@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, engineActor, resolveGstActor } from '@/lib/gst-intelligence/api-context'
 import { ensureGstSchema } from '@/lib/gst-intelligence/ddl'
@@ -15,7 +16,7 @@ export const maxDuration = 60
  */
 export async function GET(request: NextRequest) {
   const actor = await resolveGstActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
 
   await ensureGstSchema()
 

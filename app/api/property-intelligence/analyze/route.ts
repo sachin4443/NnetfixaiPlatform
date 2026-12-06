@@ -1,3 +1,4 @@
+import { apiAuthError } from '@/lib/require-api-user'
 import { NextResponse, type NextRequest } from 'next/server'
 import { crudContext, engineActor, resolvePropertyActor } from '@/lib/property-intelligence/api-context'
 import { ensurePropertyIntelligenceSchema } from '@/lib/property-intelligence/ddl'
@@ -15,7 +16,7 @@ const ACTIONS = new Set(['compliance', 'dimensions', 'report'])
  */
 export async function POST(request: NextRequest) {
   const actor = await resolvePropertyActor(request)
-  if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!actor) return apiAuthError(request)
   await ensurePropertyIntelligenceSchema()
 
   const body = (await request.json().catch(() => null)) as { action?: unknown; propertyId?: unknown } | null

@@ -5,7 +5,7 @@ import { db } from '@/lib/db/index'
 import { groupCompanyMaster, organizationMasterAuditLogs, organizationMasterCompanies } from '@/lib/db/schema'
 import { ensureGroupCompanyLink } from '@/lib/db/organization-master-ddl'
 import { companySchema } from '@/lib/organization-master-validation'
-import { isInitialAdmin, requireApiUser } from '@/lib/require-api-user'
+import { requireApiUser, apiAuthError } from '@/lib/require-api-user'
 
 // Bulk import for the group-first flow:
 //  - resource=groups    → create group companies (Company ID + Group Code auto-generated)
@@ -218,8 +218,7 @@ async function importCompanies(user: ImportUser, rows: Record<string, unknown>[]
 
 export async function POST(request: Request) {
   const user = await requireApiUser(request)
-  if (!user) return jsonError('Unauthorized', 401)
-  if (!isInitialAdmin(user)) return jsonError('Only the designated super administrator can import group and company data.', 403)
+  if (!user) return apiAuthError(request)
   const body = await request.json().catch(() => null)
   const parsed = importRequestSchema.safeParse(body)
   if (!parsed.success) return jsonError('The import request is invalid.', 400, parsed.error.flatten())

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * Legal security alerts.
  */
 export async function GET(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
 
@@ -141,7 +141,7 @@ export async function GET(request: Request) {
  * fully audited: the before/after state is written to the audit log.
  */
 export async function PATCH(request: Request) {
-  const context = await requireActor()
+  const context = await requireActor(request)
   if (!context.ok) return context.response
   const { actor } = context
   if (!canManageSecurity(actor)) return forbidden('Only Super Admin, Admin or IT Administrator may resolve security alerts.')

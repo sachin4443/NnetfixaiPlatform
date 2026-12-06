@@ -247,6 +247,16 @@ export const ARTICLES: HelpArticle[] = [
     where: { nav: 'Dashboard' },
   },
 
+  {
+    id: 'root-guides', audiences: ['root'],
+    title: 'Download the user guides (PDF) and the test report', titleHi: 'User guide PDF / test report kahan se download karein',
+    keywords: ['user guide', 'guide pdf', 'pdf guide', 'manual', 'user manual', 'documentation', 'help document', 'guide download', 'download guide', 'test report', 'guide'],
+    summary: 'Help → "Guides": Root Administrator guide, organisation administrator guide, company user guide and the test report.',
+    summaryHi: 'Help kholiye aur upar "Guides" dabaiye — Root Admin guide, organisation admin guide, company user guide aur test report ki PDF yahin se "Download" hoti hai.',
+    steps: ['Click "Help" (bottom right).', 'Click "Guides" at the top of the panel.', 'Click "Download" next to the guide. Hand the organisation administrator and company user guides to your customers.'],
+    where: { highlight: 'Help' },
+  },
+
   // ── Organisation administrator / users
   {
     id: 'org-add-user', audiences: ['org-admin'], adminOnly: true,
@@ -476,6 +486,15 @@ export const ARTICLES: HelpArticle[] = [
     where: { nav: 'User rights', click: 'Audit trail' },
   },
   {
+    id: 'org-guides', audiences: ['org-admin', 'user'],
+    title: 'Download the user guide (PDF)', titleHi: 'User guide PDF kahan se download karein',
+    keywords: ['user guide', 'guide pdf', 'pdf guide', 'manual', 'user manual', 'documentation', 'help document', 'guide download', 'download guide', 'test report', 'guide'],
+    summary: 'Help → "Guides" → "Download". Administrators get their own guide and the company user guide.',
+    summaryHi: 'Help kholiye aur upar "Guides" dabaiye, phir guide ke saamne "Download". Administrator ko apni guide aur company user guide dono milti hain — company user guide apne users ko dijiye.',
+    steps: ['Click "Help" (bottom right).', 'Click "Guides" at the top of the panel.', 'Click "Download" next to the guide you need.'],
+    where: { highlight: 'Help' },
+  },
+  {
     id: 'org-find-menu', audiences: ['org-admin', 'user'],
     title: 'Find a menu or feature', titleHi: 'Koi menu / feature kahan hai',
     keywords: ['where is', 'which menu', 'find', 'menu', 'kahan', 'kaun sa menu', 'search'],
@@ -504,7 +523,7 @@ export const TOURS: Tour[] = [
       { nav: 'Billing', title: 'Billing', body: 'All subscription invoices: record payments, print PDF, cancel, export.' },
       { nav: 'Email', title: 'Platform email', body: 'The SMTP server used for platform mails and by organisations without their own.' },
       { nav: 'Audit', title: 'Audit', body: 'Every platform action and login, searchable and exportable.' },
-      { highlight: 'Help', title: 'Ask me anytime', body: 'Open Help and ask in English or Hinglish, for example "organisation ko active kaise kare". I can also open the right screen for you.' },
+      { highlight: 'Help', title: 'Ask me anytime', body: 'Open Help and ask in English or Hinglish, for example "organisation ko active kaise kare". I can also open the right screen for you. "Guides" has the PDF user guides and the test report.' },
     ],
   },
   {
@@ -518,7 +537,7 @@ export const TOURS: Tour[] = [
       { nav: 'Integrations & data sources', title: 'Integrations', body: 'Connect Tally (detected automatically) and your own email server.' },
       { nav: 'User rights', title: 'User rights', body: 'Add users, create logins, activate / suspend, and decide per role or per user who may View, Add, Edit, Delete, Approve, Export, Import, Print or Manage settings.' },
       { nav: 'Settings', title: 'Settings', body: 'Organisation profile, subscription, usage against plan limits, invoices and your password.' },
-      { highlight: 'Help', title: 'Help is always here', body: 'Ask things like "user ko rights kaise de" or "Tally kahan hai" and I will show you the steps and open the screen.' },
+      { highlight: 'Help', title: 'Help is always here', body: 'Ask things like "user ko rights kaise de" or "Tally kahan hai" and I will show you the steps and open the screen. "Guides" has the PDF user guides — give the company user guide to your users.' },
     ],
   },
   {
@@ -529,7 +548,7 @@ export const TOURS: Tour[] = [
       { nav: 'Organisation master', title: 'Companies', body: 'Companies of your organisation and their records.' },
       { nav: 'Employees', title: 'Employees', body: 'Employee directory and profiles (if you have the right).' },
       { nav: 'Settings', title: 'Settings', body: 'Organisation details and your own password.' },
-      { highlight: 'Help', title: 'Need something?', body: 'Ask me "where is …" or "how do I …". If a button is missing, you probably need a right — ask your administrator.' },
+      { highlight: 'Help', title: 'Need something?', body: 'Ask me "where is …" or "how do I …". If a button is missing, you probably need a right — ask your administrator. "Guides" has your PDF user guide.' },
     ],
   },
 ]

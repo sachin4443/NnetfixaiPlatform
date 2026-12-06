@@ -22,6 +22,8 @@ async function login(browser, email, password) {
 const findScript = (text) => {
   const clean = (t) => (t ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
   const wanted = clean(text)
+  // "Help" is the assistant's own launcher (the tour highlights it the same way).
+  if (wanted === 'help') { const launcher = document.querySelector('[data-help-launcher]'); if (launcher) { launcher.setAttribute('data-found', '1'); return true } }
   const els = [...document.querySelectorAll('button, a, [role="tab"], h1, h2, h3, label')].filter((el) => el.offsetParent !== null && !el.closest('[data-help-ui]'))
   const el = els.find((e) => clean(e.textContent) === wanted) ?? els.find((e) => clean(e.textContent).startsWith(wanted)) ?? els.find((e) => clean(e.getAttribute('aria-label')) === wanted)
   if (el) { el.setAttribute('data-found', '1'); return true }
@@ -33,9 +35,10 @@ for (const [audience, email, password] of [['root', process.env.ROOT_EMAIL, proc
   const page = await login(browser, email, password)
   for (const a of ARTICLES.filter((x) => x.audiences.includes(audience) && x.where)) {
     const w = a.where
-    const nav = page.locator(`[data-nav="${w.nav}"]:visible`).first()
-    let ok = await nav.count() > 0
-    if (ok) { await nav.click(); await page.waitForTimeout(900) }
+    // No menu: the location is on the current screen (e.g. the Help button itself).
+    const nav = w.nav ? page.locator(`[data-nav="${w.nav}"]:visible`).first() : null
+    let ok = nav ? await nav.count() > 0 : true
+    if (nav && ok) { await nav.click(); await page.waitForTimeout(900) }
     if (ok && w.click) { ok = await page.evaluate(findScript, w.click); if (ok) { await page.locator('[data-found]').first().click(); await page.evaluate(() => document.querySelectorAll('[data-found]').forEach((e) => e.removeAttribute('data-found'))); await page.waitForTimeout(700) } }
     if (ok && w.highlight) { for (let i = 0; i < 10 && !(ok = await page.evaluate(findScript, w.highlight)); i++) await page.waitForTimeout(300); await page.evaluate(() => document.querySelectorAll('[data-found]').forEach((e) => e.removeAttribute('data-found'))) }
     checked++

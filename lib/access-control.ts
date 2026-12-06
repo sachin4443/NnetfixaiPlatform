@@ -130,6 +130,7 @@ const METHOD_ACTION: Record<string, PermissionKey> = { GET: 'view', HEAD: 'view'
 const AREAS: Array<[prefix: string, surface: string]> = [
   ['/api/organization-master', 'Organisation records'],
   ['/api/group-companies', 'Organisation records'],
+  ['/api/business-groups', 'Organisation records'],
   ['/api/companies', 'Organisation records'],
   ['/api/company-banks', 'Organisation records'],
   ['/api/company-documents', 'Organisation records'],

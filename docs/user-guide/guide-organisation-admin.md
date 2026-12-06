@@ -124,6 +124,26 @@ Your plan's company limit applies.
 
 ![Organisation master](../screenshots/guide/org-02-organisation-master.png)
 
+### Company groups
+
+Menu: **Entity management → Company groups**. A group is a set of your companies, for example one group per business house. Your existing companies were put into one group named after your organisation the first time the page opened.
+
+1. **New group:** click **New group**, type the name and click **Save group**. **Rename** changes the name; **Delete group** removes the group but keeps its companies (they show under **No group**).
+2. **Add companies by Excel:** open the group and choose an Excel or CSV file under **Add companies from Excel**. Each row needs a **Company code**, **Legal name / Company name**, **PAN**, **CIN** or **Group company code**. Click **Check file**: the rows found, already in the group, coming from another group and not found are listed. Click **Add N companies to this group**. Use a separate file for each group. **Download template** gives an empty list.
+3. Companies that are not yet in the portal are added first with **Import center → Company data migration**; there, **New companies go to group** chooses their group.
+4. **Move companies:** tick them in the list, choose the group in **Move selected to** and click **Move**.
+5. **Work in one group:** choose the group in the selector at the top of the portal (next to your organisation name), or click **Work in this group**. Financial intelligence, Organisation master, Employees, GST, Property, Email, Company email and the executive dashboard then list only that group's companies. **All groups** shows every company. New companies you add are put in the group chosen at the top.
+
+![Excel list checked before adding](../screenshots/guide/groups-01-upload-check.png)
+
+![Companies of a group](../screenshots/guide/groups-02-group-companies.png)
+
+![Moving a company to another group](../screenshots/guide/groups-03-move.png)
+
+![Renaming a group](../screenshots/guide/groups-04-rename.png)
+
+![Group selector at the top: the company dropdown shows only this group](../screenshots/guide/groups-05-selector.png)
+
 ## 5. Employees
 
 Menu: **People → Employees**.
@@ -192,6 +212,7 @@ Menu: **Data & integrations → Integrations & data sources**.
 2. Click **Add Tally**. Enter the Tally computer's name or IP, the port and the company name exactly as in Tally.
 3. Click **Test**. The edition (TallyPrime or Tally.ERP 9) is detected automatically.
 4. Click **Sync** (ledgers and vouchers for a date range) or **Ledgers only**. **Sync history** shows every run.
+5. Set **Portal company** on the connection: its receipt and payment vouchers are then used in that company's bank reconciliation (Financial intelligence).
 
 ![Tally](../screenshots/saas/11-org-tally.png)
 
@@ -224,7 +245,17 @@ Passwords are stored encrypted and never shown again. Setting **Status** to *Dis
 
 ![Company sending through a connected mailbox](../screenshots/guide/company-email-03-mailbox.png)
 
-## 8. Settings
+## 8. Bank statements and reconciliation
+
+Menu: **Financial intelligence**. Choose the company and financial year at the top right.
+
+1. **Upload statement:** choose the bank's statement as PDF (downloaded from net-banking), Excel or CSV. The portal reads the lines itself, works out withdrawal and deposit from the running balance, and shows how many lines agree with the balance. Review and import.
+2. A statement saved as **Awaiting PDF extraction** is read with **Read lines from PDF**.
+3. A **scanned** PDF (a photo of paper) has no text to read. Download the statement again from net-banking as PDF or Excel.
+4. **Reconciliation:** book vouchers come from the Tally connection linked to the company (see Tally above) or from an imported voucher file. Run reconciliation, then **Approve** or **Reject** each match. Unmatched bank lines stay listed.
+5. A wrong statement can be deleted with its lines in **Statement records**, unless one of its matches was approved.
+
+## 9. Settings
 
 Menu: **Administration → Settings**. You can also click your name or photo at the bottom of the menu.
 
@@ -259,7 +290,7 @@ Each person chooses their own language in **Settings → My profile → Language
 
 ![Portal and help in Tamil](../screenshots/guide/org-15-portal-and-help-tamil.png)
 
-## 9. Help assistant, tour and these guides
+## 10. Help assistant, tour and these guides
 
 - **Help** answers in the language you choose (English by default; Hindi, Hinglish, Tamil and more), for example "user ko rights kaise de" or "Tally kahan hai", and **Show me** opens the screen and highlights the button.
 - **Help → Tour** walks through the portal.
@@ -267,7 +298,7 @@ Each person chooses their own language in **Settings → My profile → Language
 
 ![Help](../screenshots/guide/org-12-help-guides.png)
 
-## 10. Quick answers
+## 11. Quick answers
 
 | I want to … | Go to |
 |---|---|
@@ -289,3 +320,9 @@ Each person chooses their own language in **Settings → My profile → Language
 | Add my photo | Settings → My profile → Upload photo |
 | Use the portal in Hindi or Tamil | Settings → My profile → Language |
 | See who changed what | User rights → Audit trail |
+| Make a group of companies | Company groups → New group |
+| Put companies in a group from Excel | Company groups → group → Add companies from Excel |
+| Move a company to another group | Company groups → tick → Move selected to → Move |
+| Show only one group's companies | Group selector at the top of the portal |
+| Read a bank statement PDF | Financial intelligence → Upload statement |
+| Reconcile bank with Tally | Integrations → Tally → Portal company; then Financial intelligence → Reconciliation |

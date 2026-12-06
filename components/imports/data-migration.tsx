@@ -28,6 +28,14 @@ export function DataMigration() {
   const [runs, setRuns] = useState<Run[]>([])
   const [confirmUndo, setConfirmUndo] = useState<Run | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  // Business group the new companies join ('' = the group chosen at the top).
+  const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([])
+  const [groupId, setGroupId] = useState('')
+  useEffect(() => {
+    void api<{ groups: Array<{ id: string; name: string }>; active: string | null }>('/api/business-groups').then((r) => {
+      if (r.ok) { setGroups(r.data.groups); setGroupId(r.data.active ?? '') }
+    })
+  }, [])
 
   const loadRuns = useCallback(async () => {
     const r = await api<{ runs: Run[] }>('/api/organization-master/import/migration')
@@ -47,6 +55,7 @@ export function DataMigration() {
     const form = new FormData()
     for (const f of files) form.append('files', f)
     form.set('commit', commit ? '1' : '0')
+    form.set('groupId', groupId || 'none')
     const r = await api<{ plan?: Plan; runId?: string }>('/api/organization-master/import/migration', { method: 'POST', body: form })
     setBusy('')
     if (r.data.plan) setPlan(r.data.plan)
@@ -97,6 +106,16 @@ export function DataMigration() {
           <Button variant="secondary" onClick={() => input.current?.click()}><Upload className="size-3.5" />Choose files</Button>
           <div className="text-[11px] text-slate-400">.xlsx, .xls or .csv · up to 20 files, 15 MB each</div>
         </div>
+        {groups.length > 0 && (
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+            New companies go to group
+            <select aria-label="New companies go to group" value={groupId} onChange={(e) => setGroupId(e.target.value)} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-normal">
+              <option value="">No group</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+            <span className="font-normal text-slate-400">Companies already in the portal keep their group.</span>
+          </label>
+        )}
         {files.length > 0 && <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">
           {files.map((f) => <li key={f.name + f.size} className="flex items-center gap-2 px-3 py-2 text-xs"><FileSpreadsheet className="size-3.5 text-emerald-600" /><span className="flex-1 truncate font-medium text-slate-700">{f.name}</span><span className="text-slate-400">{Math.ceil(f.size / 1024)} KB</span>
             <button aria-label={`Remove ${f.name}`} onClick={() => { setFiles(files.filter((x) => x !== f)); setPlan(null) }} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"><X className="size-3.5" /></button></li>)}

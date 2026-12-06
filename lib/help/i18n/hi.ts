@@ -223,6 +223,29 @@ export const HI: HelpTranslation = {
         'कंपनी को फिर से संगठन (या प्लेटफ़ॉर्म) सर्वर पर लाने के लिए "Default server" चुनें।',
       ],
     },
+    'org-company-groups': {
+      title: 'कंपनी ग्रुप: ग्रुप बनाएँ, Excel से कंपनियाँ जोड़ें, कंपनी दूसरे ग्रुप में ले जाएँ',
+      summary: 'Entity management → "Company groups" → "New group" → ग्रुप खोलें → "Add companies from Excel" → "Check file" → "Add N companies to this group"। पोर्टल के ऊपर ग्रुप चुनें: हर कंपनी सूची और ड्रॉपडाउन में केवल उसी ग्रुप की कंपनियाँ दिखेंगी।',
+      steps: [
+        'Entity management → "Company groups" खोलें। आपकी मौजूदा कंपनियाँ पहले से संगठन के नाम वाले एक ग्रुप में हैं।',
+        '"New group" दबाएँ, नाम (और चाहें तो विवरण) लिखें और "Save group" दबाएँ। नाम बदलने के लिए "Rename", हटाने के लिए "Delete group" (कंपनियाँ बनी रहती हैं, "No group" में)।',
+        'ग्रुप खोलें, "Add companies from Excel" में Excel या CSV फ़ाइल चुनें (कॉलम: Company code, Legal name / Company name, PAN, CIN या Group company code) और "Check file" दबाएँ। मिली, पहले से ग्रुप में, दूसरे ग्रुप से और न मिली पंक्तियाँ दिखती हैं।',
+        '"Add N companies to this group" दबाएँ। हर ग्रुप के लिए अलग फ़ाइल अपलोड करें। जो कंपनियाँ पोर्टल में नहीं हैं, उन्हें पहले Import center → Company data migration से जोड़ें, जहाँ "New companies go to group" उनका ग्रुप चुनता है।',
+        'कंपनियाँ ले जाने के लिए सूची में उन पर टिक करें, "Move selected to" में ग्रुप चुनें और "Move" दबाएँ।',
+        'पोर्टल के ऊपर के चयनकर्ता में ग्रुप चुनें (या "Work in this group")। Financial intelligence, Organisation master, Employees, GST, Property, Email और डैशबोर्ड में केवल उसी ग्रुप की कंपनियाँ दिखेंगी। "All groups" सभी कंपनियाँ दिखाता है।',
+      ],
+    },
+    'org-finance-statement': {
+      title: 'बैंक स्टेटमेंट PDF पढ़ें और खातों से मिलान (reconciliation) करें',
+      summary: 'Financial intelligence → कंपनी और वित्त वर्ष चुनें → "Upload statement" (PDF, Excel या CSV) → पंक्तियाँ जाँचें → Import। फिर Reconcile: वाउचर जुड़े Tally कनेक्शन या वाउचर फ़ाइल से आते हैं; हर मिलान को Approve या Reject करें।',
+      steps: [
+        'Financial intelligence खोलें और ऊपर दाईं ओर कंपनी और वित्त वर्ष चुनें।',
+        '"Upload statement" दबाएँ और बैंक का PDF (नेट-बैंकिंग से डाउनलोड), Excel या CSV चुनें। पोर्टल खुद पंक्तियाँ पढ़ता है और रनिंग बैलेंस से जाँचता है; उन्हें देखकर Import करें।',
+        'पहले "Awaiting PDF extraction" के रूप में सहेजा स्टेटमेंट "Read lines from PDF" से पढ़ा जाता है। स्कैन (फोटो) PDF में पढ़ने लायक टेक्स्ट नहीं होता: नेट-बैंकिंग से स्टेटमेंट फिर से PDF या Excel में डाउनलोड करें।',
+        'मिलान के लिए खाते के वाउचर Tally से आते हैं: Integrations & data sources → Tally में कनेक्शन पर "Portal company" चुनें और sync करें। आप वाउचर फ़ाइल भी import कर सकते हैं।',
+        'Reconciliation चलाएँ। मिलान देखें: हर एक को "Approve" या "Reject" करें। बिना मिलान की बैंक पंक्तियाँ सूची में रहती हैं। गलत स्टेटमेंट उसकी पंक्तियों सहित हटाया जा सकता है (यदि कोई मिलान approve नहीं हुआ)।',
+      ],
+    },
     'org-smtp': {
       title: 'अपने संगठन का ईमेल (SMTP) सर्वर सेट करें',
       summary: 'इंटीग्रेशन और डेटा स्रोत → "Email (SMTP)" → "Save settings" → "Send test"।',
@@ -412,6 +435,7 @@ export const HI: HelpTranslation = {
     'Citation verification': 'उद्धरणों की जाँच।',
     'Organisation master': 'आपके संगठन की ग्रुप कंपनियाँ और कंपनियाँ: प्रोफ़ाइल, पते, पंजीकरण (PAN, GSTIN, CIN), निदेशक, बैंकिंग, लाइसेंस, दस्तावेज़, अनुपालन कैलेंडर और ऑडिट।',
     'Organisation report': 'संगठन की कंपनियों की रिपोर्ट।',
+    'Company groups': 'कंपनियों के ग्रुप (जैसे MARG Group): ग्रुप बनाना, नाम बदलना और हटाना, Excel सूची अपलोड करके कंपनियाँ ग्रुप में जोड़ना, और कंपनी को एक ग्रुप से दूसरे में ले जाना। ऊपर चुना गया ग्रुप तय करता है कि हर कंपनी सूची और ड्रॉपडाउन में कौन सी कंपनियाँ दिखेंगी।',
     'Vendor directory': 'विक्रेताओं की सूची।',
     Employees: 'कर्मचारी सूची खोज और फ़िल्टर के साथ, कर्मचारी प्रोफ़ाइल (दस्तावेज़, टीम, इतिहास), विभाग और पद, Excel / PDF। वेतन, बैंक और आधार के लिए अलग अधिकार चाहिए।',
     'Property Dashboard': 'प्रॉपर्टी इंटेलिजेंस: लैंड बैंक, टाइटल, स्वीकृतियाँ, सरकारी रिकॉर्ड और प्रॉपर्टी वित्त (सारे प्रॉपर्टी मेनू इसी समूह में हैं)।',

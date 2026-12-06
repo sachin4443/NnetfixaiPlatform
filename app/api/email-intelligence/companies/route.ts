@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { activeGroupId, groupCompanyIds } from '@/lib/groups/business-groups'
 import { db } from '@/lib/db/index'
 import { emailMessages, organizationMasterCompanies } from '@/lib/db/schema'
 import { json, parseInteger, requireActor, serverError } from '@/lib/email-intelligence/api'
@@ -27,7 +28,9 @@ async function handleGET(request: Request) {
     const limit = parseInteger(url.searchParams.get('limit'), 200, 500)
     const term = (url.searchParams.get('q') ?? '').trim().toLowerCase()
 
-    const companies = await loadCompanyMaster(actor.id)
+    const groupId = await activeGroupId(request, actor.id)
+    const inGroup = groupId ? new Set(await groupCompanyIds(actor.id, groupId)) : null
+    const companies = (await loadCompanyMaster(actor.id)).filter((c) => !inGroup || inGroup.has(c.id))
     const filtered = term
       ? companies.filter((c) => `${c.legalName} ${c.tradeName ?? ''} ${c.companyCode ?? ''} ${c.website ?? ''} ${c.email ?? ''}`.toLowerCase().includes(term))
       : companies

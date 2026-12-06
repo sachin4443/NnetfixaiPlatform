@@ -1,47 +1,37 @@
-import { PDFParse } from "pdf-parse";
-import { pathToFileURL } from "node:url";
 import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
-import { mask } from "@/lib/finance-engine";
+import { readPdfStatement, SCANNED_PDF_MESSAGE } from "@/lib/finance/statement-pdf";
 import { withTenant } from '@/lib/db/tenant-context'
+
+export const maxDuration = 60;
+
+/**
+ * Preview of a PDF bank statement: the bank lines read from every page (inside
+ * the portal, no outside service), the opening / closing balance and any
+ * warnings. Nothing is saved here; "Confirm import" saves the statement.
+ */
 async function handlePOST(req: Request) {
   if (!(await requireApiUser(req))) return apiAuthError(req)
-  // Fail closed: a missing or malformed Content-Length is treated as too large
-  // rather than silently accepted.
+  // Fail closed: a missing or malformed Content-Length is treated as too large.
   const contentLength = Number(req.headers.get("content-length"));
   if (!Number.isFinite(contentLength) || contentLength <= 0 || contentLength > 3_100_000)
-    return new Response(null, { status: 413 });
+    return Response.json({ error: "Choose a PDF under 3 MB." }, { status: 413 });
   const file = (await req.formData()).get("file");
   if (!(file instanceof File) || file.size > 3000000)
-    return new Response(null, { status: 400 });
+    return Response.json({ error: "Choose a PDF under 3 MB." }, { status: 400 });
   const buf = new Uint8Array(await file.arrayBuffer());
   if (Buffer.from(buf.subarray(0, 5)).toString() !== "%PDF-")
-    return new Response(null, { status: 400 });
-  const { createRequire } = process.getBuiltinModule("node:module");
-  const resolve = createRequire(`${process.cwd()}/package.json`);
-  PDFParse.setWorker(
-    pathToFileURL(
-      createRequire(resolve.resolve("pdf-parse")).resolve(
-        "pdfjs-dist/legacy/build/pdf.worker.mjs",
-      ),
-    ).href,
-  );
-  const parser = new PDFParse({ data: buf });
+    return Response.json({ error: "This file is not a PDF." }, { status: 400 });
   try {
-    const { text } = await parser.getText({ first: 3 });
+    const statement = await readPdfStatement(buf);
     return Response.json(
-      { text: mask(text.slice(0, 12000)) },
+      { ...statement, message: statement.scanned ? SCANNED_PDF_MESSAGE : undefined },
       { headers: { "Cache-Control": "private,no-store" } },
     );
   } catch {
     return Response.json(
-      {
-        error:
-          "Unable to read this PDF. Check whether it is password-protected.",
-      },
+      { error: "Unable to read this PDF. Check whether it is password-protected; if so, save an unlocked copy and upload that." },
       { status: 422 },
     );
-  } finally {
-    await parser.destroy();
   }
 }
 

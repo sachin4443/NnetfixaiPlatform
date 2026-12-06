@@ -199,7 +199,7 @@ export function FinanceWorkspace({
         "Format",
         "Last updated",
         "Processing status",
-        ...(editable ? ["Edit"] : []),
+        ...(editable ? ["Edit", "Delete"] : []),
       ]}
       rows={files.map((f) => [
         stamp(f.created),
@@ -217,6 +217,20 @@ export function FinanceWorkspace({
                 onClick={() => setEditing(editing === f.id ? "" : f.id)}
               >
                 {editing === f.id ? "Close editor" : "Edit record"}
+              </button>,
+              <button
+                key={f.id + "-delete"}
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Delete this statement, its stored file and its bank lines? Suggested matches of these lines are removed too.",
+                    )
+                  )
+                    void submit("statement-delete", { id: f.id });
+                }}
+              >
+                Delete
               </button>,
             ]
           : []),
@@ -576,19 +590,52 @@ export function FinanceWorkspace({
                         Run reconciliation
                       </button>
                     </div>
+                    <p>
+                      {tx.length} bank lines · {d.entries.length} book vouchers
+                      {year ? ` · FY ${year}` : " · all years"} ·{" "}
+                      {tx.filter((r) => r.status === "Cleared" || r.status === "Approved").length}{" "}
+                      cleared or approved ·{" "}
+                      {tx.filter((r) => r.status === "Probable").length} to review ·{" "}
+                      {tx.filter((r) => !r.status).length} unmatched. Vouchers
+                      come from the file imported above and, when a Tally
+                      connection is linked to this company (Integrations →
+                      Tally), from its synced receipts and payments.
+                    </p>
                     {ledger(tx)}
-                    {view === "Entries & Approvals" &&
-                      tx
-                        .filter((r) => r.status === "Probable")
-                        .map((r) => (
-                          <button
-                            key={r.id}
-                            disabled={busy}
-                            onClick={() => submit("approve", { id: r.matchId })}
-                          >
-                            Approve {r.vno} · {rupees(+r.amount)}
-                          </button>
-                        ))}
+                    {tx.some((r) => r.status === "Probable" || r.status === "Cleared") && (
+                      <div className="fin-review">
+                        <h4>Review suggested matches</h4>
+                        {tx
+                          .filter((r) => r.status === "Probable" || (view === "Entries & Approvals" && r.status === "Cleared"))
+                          .slice(0, 100)
+                          .map((r) => (
+                            <div key={r.id} className="fin-sect">
+                              <span>
+                                {r.date} · {r.narration.slice(0, 60)} ·{" "}
+                                {rupees(+r.amount)} → voucher {r.vno} (
+                                {r.score ? Math.round(+r.score * 100) : 0}% ·{" "}
+                                {r.status})
+                              </span>
+                              <span>
+                                {r.status === "Probable" && (
+                                  <button
+                                    disabled={busy}
+                                    onClick={() => submit("approve", { id: r.matchId })}
+                                  >
+                                    Approve
+                                  </button>
+                                )}{" "}
+                                <button
+                                  disabled={busy}
+                                  onClick={() => submit("reject", { id: r.matchId })}
+                                >
+                                  Reject
+                                </button>
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    )}
                     <p>
                       Internal approval only. No voucher is written to Tally.
                     </p>

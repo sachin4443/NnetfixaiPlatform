@@ -142,6 +142,7 @@ export const organizationMasterCompanies = pgTable('organization_master_companie
   groupCode: text('group_code'),
   // Parent group company (group_company_master.id) — the group → child company relationship.
   groupCompanyId: uuid('group_company_id'),
+  businessGroupId: uuid('business_group_id'),
   // Classification inside the group (Holding / Subsidiary / ...) and the group's ownership
   // stake in this company. Added lazily by ensureGroupCompanyLink().
   groupRelationship: text('group_relationship'),

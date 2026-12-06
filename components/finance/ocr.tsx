@@ -165,28 +165,16 @@ export function OcrQueue({
         <small>{pdfs.length} PDF statement{pdfs.length === 1 ? "" : "s"}</small>
       </div>
       <p>
-        Sending a PDF transfers the private original to your configured
-        n8n/PaddleOCR worker for text extraction only — not AI analysis. Results
-        arrive through the signed callback and are listed per statement below.
+        PDF statements downloaded from net banking are read inside the portal:
+        the date, narration, withdrawal / deposit and running balance of every
+        line. New uploads are read at once; older ones waiting here are read
+        with <b>Read lines from PDF</b>. Nothing leaves the portal.
       </p>
-      <p
-        className="fin-note"
-        data-tone={gateway ? "done" : "warn"}
-        role={gateway ? "status" : "alert"}
-      >
-        {gateway ? (
-          <>
-            <CheckCircle2 size={15} /> OCR gateway configured · dispatch is
-            available.
-          </>
-        ) : (
-          <>
-            <AlertTriangle size={15} /> OCR gateway not configured · set{" "}
-            <code>N8N_BASE_URL</code> and <code>N8N_WEBHOOK_SECRET</code> in
-            Vars, then reload. Until then sending a PDF returns an error and
-            nothing is dispatched.
-          </>
-        )}
+      <p className="fin-note" data-tone="done" role="status">
+        <CheckCircle2 size={15} />
+        {gateway
+          ? " Scanned (image) PDFs are sent to the configured OCR gateway."
+          : " Scanned (image) PDFs have no text to read: upload the net-banking PDF, Excel or CSV for those."}
       </p>
 
       <div className="fin-queue">
@@ -232,12 +220,12 @@ export function OcrQueue({
                   >
                     {busy ? (
                       <>
-                        <Loader2 size={15} className="fin-spin" /> Sending PDF to
-                        OCR…
+                        <Loader2 size={15} className="fin-spin" /> Reading the
+                        PDF…
                       </>
                     ) : (
                       <>
-                        <ScanText size={15} /> Send PDF to OCR
+                        <ScanText size={15} /> Read lines from PDF
                       </>
                     )}
                   </button>
@@ -309,16 +297,16 @@ export function OcrQueue({
 
               {f.status === DONE && extracted.length === 0 && (
                 <p className="fin-note" data-tone="warn" role="alert">
-                  <AlertTriangle size={15} /> The gateway reported this
-                  statement as processed, but no bank lines were stored. Check
-                  the callback payload.
+                  <AlertTriangle size={15} /> This statement is marked as read
+                  but has no bank lines in the selected financial year. Choose
+                  "All financial years" in the header, or check the original.
                 </p>
               )}
 
               {open === f.id && extracted.length > 0 && (
                 <div className="fin-result">
                   <div className="fin-sect">
-                    <small>OCR extraction · readable format</small>
+                    <small>Lines read from the PDF</small>
                     <span className="fin-meta">
                       {extracted.length} lines · credits {rupees(credit)} ·
                       debits {rupees(debit)} · net {rupees(credit - debit)}
@@ -342,8 +330,9 @@ export function OcrQueue({
                     </p>
                   )}
                   <p>
-                    Extracted text is evidence for review, not a posted ledger.
-                    Verify amounts against the original before reconciling.
+                    Check the amounts against the original PDF before approving
+                    matches. Wrong lines? Delete the statement in Statement
+                    Upload and upload a corrected file.
                   </p>
                 </div>
               )}

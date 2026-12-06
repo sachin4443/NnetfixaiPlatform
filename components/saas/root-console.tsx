@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Building2, CreditCard, FileClock, LayoutDashboard, Mail, Package, Plus, RefreshCw, X } from 'lucide-react'
 import { SignOutButton } from '@/components/sign-out-button'
 import { ChangePasswordForm } from './change-password'
+import { HelpAssistant } from '@/components/help/help-assistant'
 import { exportRows } from './export'
 import { SmtpForm } from './smtp-form'
 import { api, Badge, Button, Card, Field, fmtDate, fmtMoney, inputClass, Message, Table, Td } from './ui'
@@ -28,7 +29,7 @@ export function RootConsole({ user }: { user: { name: string; email: string } })
     <div className="min-h-screen bg-[#f5f9fc]">
       <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-5">
         <div className="text-sm font-bold tracking-[0.12em] text-[#08233f]">VANTACORE<span className="text-cyan-500">AI</span> <span className="ml-2 rounded bg-[#08233f] px-2 py-0.5 text-[10px] tracking-normal text-white">Root Admin</span></div>
-        <nav className="flex flex-1 flex-wrap gap-1 overflow-x-auto">{TABS.map(([name, Icon]) => <button key={name} onClick={() => setTab(name)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === name ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500 hover:bg-slate-50'}`}><Icon className="size-3.5" />{name}</button>)}</nav>
+        <nav className="flex flex-1 flex-wrap gap-1 overflow-x-auto">{TABS.map(([name, Icon]) => <button key={name} data-nav={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === name ? 'bg-cyan-50 text-cyan-800' : 'text-slate-500 hover:bg-slate-50'}`}><Icon className="size-3.5" />{name}</button>)}</nav>
         <div className="hidden text-right text-xs sm:block"><div className="font-semibold text-[#102d4b]">{user.name}</div><div className="text-slate-400">{user.email}</div></div>
         <SignOutButton compact />
       </header>
@@ -41,6 +42,7 @@ export function RootConsole({ user }: { user: { name: string; email: string } })
         {tab === 'Audit' && <Audit />}
         {tab === 'Dashboard' && <div className="mt-5 max-w-sm"><Card><ChangePasswordForm /></Card></div>}
       </main>
+      <HelpAssistant audience="root" userKey={user.email} />
     </div>
   )
 }

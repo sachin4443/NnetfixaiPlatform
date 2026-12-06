@@ -1,0 +1,19 @@
+<service>
+  <id>VantaCoreAI</id>
+  <name>VantaCoreAI (NETFIX AI web app)</name>
+  <description>Next.js app for https://vantacoreai.in on http://127.0.0.1:3010, published through IIS.</description>
+  <executable>C:\Program Files\nodejs\node.exe</executable>
+  <arguments>"C:\NnetfixaiPlatform\node_modules\next\dist\bin\next" start -p 3010 -H 127.0.0.1</arguments>
+  <workingdirectory>C:\NnetfixaiPlatform</workingdirectory>
+  <env name="NODE_ENV" value="production" />
+  <startmode>Automatic</startmode>
+  <depend>postgresql-x64-18</depend>
+  <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="30 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <logpath>C:\VantaCoreAI-Data\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

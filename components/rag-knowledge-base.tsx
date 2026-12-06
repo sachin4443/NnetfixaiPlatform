@@ -1,8 +1,9 @@
 'use client'
 
+import { Can } from '@/components/permissions-provider'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowUpRight, Database, FileText, LoaderCircle, Search, UploadCloud } from 'lucide-react'
+import { Database, FileText, LoaderCircle, Search, UploadCloud } from 'lucide-react'
 
 type RagDocument = {
   id: string
@@ -43,9 +44,11 @@ async function parseApiResponse<T>(response: Response): Promise<T> {
   return payload as T
 }
 
+type Listing = { documents: RagDocument[]; chunk_count: number; embedded_count?: number; vector_search?: boolean }
+
 const fetcher = async (url: string) => {
   const response = await fetch(url)
-  return parseApiResponse<{ documents: RagDocument[]; chunk_count: number }>(response)
+  return parseApiResponse<Listing>(response)
 }
 
 function formatBytes(bytes: number) {
@@ -55,7 +58,7 @@ function formatBytes(bytes: number) {
 }
 
 export function RagKnowledgeBase() {
-  const { data, error, isLoading, mutate } = useSWR<{ documents: RagDocument[]; chunk_count: number }>('/api/rag/documents', fetcher)
+  const { data, error, isLoading, mutate } = useSWR<Listing>('/api/rag/documents', fetcher)
   const formRef = useRef<HTMLFormElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
@@ -63,6 +66,20 @@ export function RagKnowledgeBase() {
   const [results, setResults] = useState<RagResult[]>([])
   const [busy, setBusy] = useState<'upload' | 'search' | null>(null)
   const [message, setMessage] = useState('')
+  const [mode, setMode] = useState<'meaning' | 'keyword' | null>(null)
+
+  async function deleteDocument(document: RagDocument) {
+    if (!window.confirm(`Delete “${document.title}” and its ${document.chunk_count} passages from the knowledge base?`)) return
+    const response = await fetch(`/api/rag/documents?id=${document.id}`, { method: 'DELETE' })
+    try {
+      await parseApiResponse<{ deleted: boolean }>(response)
+      setResults((current) => current.filter((result) => result.document_id !== document.id))
+      await mutate()
+      setMessage(`Deleted “${document.title}”.`)
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Delete failed. Please try again.')
+    }
+  }
 
   async function uploadDocument(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,12 +91,12 @@ export function RagKnowledgeBase() {
       form.set('file', file)
       form.set('title', title.trim() || file.name)
       const response = await fetch('/api/rag/documents', { method: 'POST', body: form })
-      const payload = await parseApiResponse<{ title: string; chunk_count: number }>(response)
+      const payload = await parseApiResponse<{ title: string; chunk_count: number; search?: string; note?: string | null }>(response)
       setFile(null)
       setTitle('')
       formRef.current?.reset()
       await mutate()
-      setMessage(`Indexed “${payload.title}” into ${payload.chunk_count} searchable sections.`)
+      setMessage(`Indexed “${payload.title}” into ${payload.chunk_count} searchable sections${payload.note ? ` (${payload.note})` : ''}.${payload.search === 'keyword' ? ' Found by keyword search (no AI embedding service is set up).' : ''}`)
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Upload failed. Please try again.')
     } finally {
@@ -98,8 +115,9 @@ export function RagKnowledgeBase() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: query.trim(), top_k: 8 }),
       })
-      const payload = await parseApiResponse<{ results: RagResult[] }>(response)
+      const payload = await parseApiResponse<{ results: RagResult[]; mode?: 'meaning' | 'keyword' }>(response)
       setResults(payload.results)
+      setMode(payload.mode ?? null)
       if (!payload.results.length) setMessage('No matching passages yet. Upload and index source documents first.')
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'Search failed. Please try again.')
@@ -112,11 +130,11 @@ export function RagKnowledgeBase() {
     <div className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-7 sm:px-7 lg:px-9">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><Database className="size-3.5" />Document intelligence · vector search</div>
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><Database className="size-3.5" />Document intelligence · {data?.vector_search ? 'meaning + keyword search' : 'keyword search'}</div>
           <h1 className="text-balance text-[28px] font-semibold tracking-[-0.04em] text-[#102d4b] sm:text-[32px]">RAG knowledge base<span className="text-cyan-500">.</span></h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-6 text-slate-500">Store source documents, build searchable vector indexes, and retrieve grounded passages from your private workspace.</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600"><span className="font-semibold text-[#102d4b]">Neon pgvector</span><span className="mx-2 text-slate-300">·</span>{data?.chunk_count ?? 0} indexed passages</div>
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600"><span className="font-semibold text-[#102d4b]">{data?.vector_search ? 'Meaning search (AI) + keyword' : 'Keyword search'}</span><span className="mx-2 text-slate-300">·</span>{data?.chunk_count ?? 0} indexed passages</div>
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
@@ -132,9 +150,9 @@ export function RagKnowledgeBase() {
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5"><h2 className="text-sm font-bold text-[#102d4b]">Search across documents</h2><p className="mt-1 text-xs leading-5 text-slate-500">Ask a question or search for a concept to find semantically related passages.</p></div>
-          <form onSubmit={searchDocuments} className="flex gap-2"><label className="relative min-w-0 flex-1"><span className="sr-only">Search documents</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search documents by meaning..." className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10" /></label><button type="submit" disabled={!query.trim() || busy !== null} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#08233f] px-4 text-xs font-semibold text-white hover:bg-[#123858] disabled:opacity-50">{busy === 'search' ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}<span className="hidden sm:inline">Search</span></button></form>
+          <form onSubmit={searchDocuments} className="flex gap-2"><label className="relative min-w-0 flex-1"><span className="sr-only">Search documents</span><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={data?.vector_search ? 'Search documents by meaning…' : 'Search documents by words…'} className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10" /></label><button type="submit" disabled={!query.trim() || busy !== null} className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#08233f] px-4 text-xs font-semibold text-white hover:bg-[#123858] disabled:opacity-50">{busy === 'search' ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}<span className="hidden sm:inline">Search</span></button></form>
           <div className="mt-4 flex flex-col gap-3">
-            {results.map((result) => <article key={`${result.document_id}-${result.chunk_index}`} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-[#173a5b]">{result.title}</span><span className="text-[10px] text-slate-400">Passage {result.chunk_index + 1}</span><span className="ml-auto rounded-full bg-cyan-50 px-2 py-1 text-[10px] font-semibold text-cyan-800">{Math.round(result.similarity * 100)}% match</span></div><p className="text-xs leading-5 text-slate-600">{result.chunk_text}</p></article>)}
+            {results.map((result) => <article key={`${result.document_id}-${result.chunk_index}`} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-[#173a5b]">{result.title}</span><span className="text-[10px] text-slate-400">Passage {result.chunk_index + 1}</span><span className="ml-auto rounded-full bg-cyan-50 px-2 py-1 text-[10px] font-semibold text-cyan-800">{Math.round(result.similarity * 100)}% {mode === 'keyword' ? 'of words found' : 'match'}</span></div><p className="text-xs leading-5 text-slate-600">{result.chunk_text}</p></article>)}
             {!results.length && !message && <div className="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 px-4 text-center"><Search className="mb-2 size-5 text-slate-300" /><p className="text-xs font-semibold text-slate-500">Search results will appear here</p><p className="mt-1 text-[11px] text-slate-400">Results include source titles and similarity scores.</p></div>}
           </div>
         </section>
@@ -144,7 +162,7 @@ export function RagKnowledgeBase() {
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="text-sm font-bold text-[#102d4b]">Stored documents</h2><p className="mt-1 text-[11px] text-slate-400">Private source files and their indexing status</p></div><span className="text-xs font-medium text-slate-500">{data?.documents.length ?? 0} documents</span></div>
-        {error ? <p role="alert" className="p-6 text-xs text-rose-700">Could not load documents. Refresh to try again.</p> : isLoading ? <p className="p-6 text-xs text-slate-500">Loading your documents…</p> : data?.documents.length ? <div className="divide-y divide-slate-100">{data.documents.map((document) => <div key={document.id} className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6"><div className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><FileText className="size-4" /></div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#173a5b]">{document.title}</p><p className="mt-1 truncate text-[10px] text-slate-400">{document.original_filename} · {formatBytes(Number(document.file_size))} · {document.chunk_count} passages</p></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold capitalize text-emerald-700">{document.processing_status}</span><span className="text-[10px] text-slate-400">{new Date(document.created_at).toLocaleDateString()}</span><ArrowUpRight className="size-3.5 text-slate-300" /></div>)}</div> : <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-slate-500">No source documents yet</p><p className="mt-1 text-[11px] text-slate-400">Upload a PDF, Word document or text file to start building your private knowledge base.</p></div>}
+        {error ? <p role="alert" className="p-6 text-xs text-rose-700">Could not load documents. Refresh to try again.</p> : isLoading ? <p className="p-6 text-xs text-slate-500">Loading your documents…</p> : data?.documents.length ? <div className="divide-y divide-slate-100">{data.documents.map((document) => <div key={document.id} className="flex flex-wrap items-center gap-3 px-5 py-4 sm:px-6"><div className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><FileText className="size-4" /></div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-[#173a5b]">{document.title}</p><p className="mt-1 truncate text-[10px] text-slate-400">{document.original_filename} · {formatBytes(Number(document.file_size))} · {document.chunk_count} passages</p></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold capitalize text-emerald-700">{document.processing_status}</span><span className="text-[10px] text-slate-400">{new Date(document.created_at).toLocaleDateString()}</span><Can surface="Matter documents" action="delete"><button type="button" onClick={() => void deleteDocument(document)} aria-label={`Delete ${document.title}`} className="rounded-lg px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-50">Delete</button></Can></div>)}</div> : <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-slate-500">No source documents yet</p><p className="mt-1 text-[11px] text-slate-400">Upload a PDF, Word document or text file to start building your private knowledge base.</p></div>}
       </section>
     </div>
   )

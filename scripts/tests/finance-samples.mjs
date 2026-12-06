@@ -72,3 +72,21 @@ const v = [
 ]
 writeFileSync(`${out}/sample-tally-vouchers-apr-2026.csv`, 'date,vno,party,ledger,ref,amount\n' + v.map((r) => r.map((x) => `"${x}"`).join(',')).join('\n') + '\n')
 console.log('opening', opening, 'closing', bal, 'lines', tx.length, '->', out)
+
+// The same statement as a scanned copy: every page only an image (no text layer), for OCR.
+const { PDFParse } = require('pdf-parse')
+const parser = new PDFParse({ data: new Uint8Array(doc.output('arraybuffer')) })
+const shots = await parser.getScreenshot({ desiredWidth: 1700, imageBuffer: false, imageDataUrl: true })
+await parser.destroy()
+// Scanners save JPEG pages: re-encode each page as JPEG to keep the file small.
+const { createCanvas, loadImage } = require(createRequire(require.resolve('pdf-parse')).resolve('@napi-rs/canvas'))
+const scan = new jsPDF({ unit: 'pt', format: 'a4' })
+for (const [i, page] of shots.pages.entries()) {
+  const image = await loadImage(page.dataUrl)
+  const canvas = createCanvas(image.width, image.height)
+  canvas.getContext('2d').drawImage(image, 0, 0)
+  if (i) scan.addPage()
+  scan.addImage(canvas.toBuffer('image/jpeg', 80), 'JPEG', 0, 0, 595.28, 841.89)
+}
+writeFileSync(`${out}/sample-statement-apr-2026-scanned.pdf`, Buffer.from(scan.output('arraybuffer')))
+console.log('scanned copy', shots.pages.length, 'pages')

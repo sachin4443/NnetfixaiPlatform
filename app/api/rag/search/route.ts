@@ -1,4 +1,4 @@
-import { embedMany } from 'ai'
+import { keywordSearch, tryEmbed } from '@/lib/rag'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
@@ -8,7 +8,6 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export const runtime = 'nodejs'
-const MODEL = 'openai/text-embedding-3-small'
 const searchSchema = z.object({ query: z.string().trim().min(1).max(2000), top_k: z.number().int().min(1).max(20).optional() })
 
 async function handlePOST(request: Request) {
@@ -18,8 +17,12 @@ async function handlePOST(request: Request) {
   const session = { user: sessionUser }
   const parsed = searchSchema.safeParse(await request.json())
   if (!parsed.success) return NextResponse.json({ error: 'Enter a search query up to 2,000 characters.' }, { status: 400 })
+  const limit = parsed.data.top_k ?? 8
   try {
-    const { embeddings } = await embedMany({ model: MODEL, values: [parsed.data.query] })
+    // Meaning search when an embedding service is set up and passages have vectors;
+    // otherwise (or when nothing is found that way) keyword search.
+    const embeddings = await tryEmbed([parsed.data.query])
+    if (!embeddings) return NextResponse.json({ results: await keywordSearch(session.user.id, parsed.data.query, limit), mode: 'keyword' })
     const queryVector = JSON.stringify(embeddings[0])
     const distance = sql` ${ragDocumentChunks.embedding} <=> ${queryVector}::vector `
     const results = await db
@@ -42,11 +45,12 @@ async function handlePOST(request: Request) {
         isNotNull(ragDocumentChunks.embedding),
       ))
       .orderBy(distance)
-      .limit(parsed.data.top_k ?? 8)
-    return NextResponse.json({ results })
+      .limit(limit)
+    if (!results.length) return NextResponse.json({ results: await keywordSearch(session.user.id, parsed.data.query, limit), mode: 'keyword' })
+    return NextResponse.json({ results, mode: 'meaning' })
   } catch (error) {
-    console.error('[v0] RAG vector search failed:', error)
-    return NextResponse.json({ error: 'Vector search is temporarily unavailable. Try again shortly.' }, { status: 503 })
+    console.error('RAG search failed:', (error as Error).message)
+    return NextResponse.json({ error: 'Search failed. Try again shortly.' }, { status: 503 })
   }
 }
 

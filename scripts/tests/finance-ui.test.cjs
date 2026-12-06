@@ -175,6 +175,10 @@ const GROUPS = {
     await open('Registers', 'Vendors')
     const vendors = await page.locator('.fin-panel tbody tr').count()
     record('FIN-24', 'Vendors are listed from payment vouchers', 5, vendors, vendors === 5)
+    // Scanned (image-only) copy of the same statement, read with OCR inside the portal.
+    const scanned = await page.request.post(`${BASE}/api/finance/pdf`, { headers: { origin: BASE }, multipart: { file: { name: 'sample-statement-apr-2026-scanned.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FIN, 'sample-statement-apr-2026-scanned.pdf')) } } })
+    const scan = await scanned.json().catch(() => ({}))
+    record('FIN-26', 'Scanned PDF: all 14 lines read with OCR and agree with the running balance', '14 / 14', `${scan.rows?.length} / ${scan.balanceChecked}`, scan.scanned === true && scan.rows?.length === 14 && scan.balanceChecked === 14)
     record('FIN-25', 'No browser or server errors on the finance pages', 0, problems.length + (problems.length ? ' ' + problems.slice(0, 3).join(' | ') : ''), problems.length === 0)
   } catch (e) {
     await page.screenshot({ path: '/tmp/claude-0/fin/fail.png' }).catch(() => {})

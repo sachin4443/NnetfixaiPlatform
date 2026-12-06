@@ -172,9 +172,8 @@ export function OcrQueue({
       </p>
       <p className="fin-note" data-tone="done" role="status">
         <CheckCircle2 size={15} />
-        {gateway
-          ? " Scanned (image) PDFs are sent to the configured OCR gateway."
-          : " Scanned (image) PDFs have no text to read: upload the net-banking PDF, Excel or CSV for those."}
+        {" Scanned (image) PDFs are read with OCR inside the portal (English, up to 40 pages); check those lines against the paper statement."}
+        {gateway ? " If OCR reads nothing, the configured OCR gateway is tried." : ""}
       </p>
 
       <div className="fin-queue">

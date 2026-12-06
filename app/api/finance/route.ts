@@ -63,7 +63,7 @@ async function companyFor(owner: string, id: string) {
     .where(and(eq(companies.ownerUserId, owner), eq(companies.id, id)));
   return c;
 }
-export const maxDuration = 120;
+export const maxDuration = 300;
 const PDF_DONE = "OCR imported · review required";
 const ocrGatewayConfigured = () =>
   Boolean(process.env.N8N_BASE_URL && process.env.N8N_WEBHOOK_SECRET);
@@ -320,7 +320,7 @@ async function handlePOST(req: Request) {
         if (!result) return fail("This statement was read meanwhile.", 409);
         return NextResponse.json({ id, lines: inside.length, warnings: pdf.warnings, message: [result, ...pdf.warnings].join(" ") });
       }
-      // 2. No text layer (scanned image): only the OCR gateway can read it.
+      // 2. Nothing read, even with OCR: the outside OCR gateway is the last resort.
       if (!ocrGatewayConfigured())
         return fail(pdf.scanned ? SCANNED_PDF_MESSAGE : "No bank lines could be found in this PDF. Upload the statement as Excel or CSV instead.", 422);
       const job = randomUUID();
@@ -518,7 +518,7 @@ async function handlePOST(req: Request) {
             try { pdf = await readPdfStatement(new Uint8Array(buf)); } catch { pdf = null; }
             if (!pdf) throw Error("Invalid PDF: it could not be read. Check whether it is password-protected.");
             items = pdf.rows.map((r) => lineInput.parse({ date: r.date, narration: r.narration, amount: r.amount }));
-            pdfNote = pdf.scanned ? " · scanned PDF: no text to read, kept for OCR" : items.length ? ` · read from the PDF${pdf.warnings.length ? ` (${pdf.warnings.length} warning(s))` : ""}` : " · no bank lines found in the PDF";
+            pdfNote = pdf.scanned && !items.length ? " · scanned PDF: no lines could be read, kept for OCR" : pdf.scanned ? ` · scanned PDF read with OCR (confidence ${pdf.ocrConfidence ?? 0}%): check the lines` : items.length ? ` · read from the PDF${pdf.warnings.length ? ` (${pdf.warnings.length} warning(s))` : ""}` : " · no bank lines found in the PDF";
           } else items = rows(lineInput).parse(data);
           const outside = items.filter((x) => x.date < ps || x.date > pe).length;
           if (outside)

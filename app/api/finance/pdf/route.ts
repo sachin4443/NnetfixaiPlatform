@@ -2,11 +2,11 @@ import { apiAuthError, requireApiUser } from "@/lib/require-api-user";
 import { readPdfStatement, SCANNED_PDF_MESSAGE } from "@/lib/finance/statement-pdf";
 import { withTenant } from '@/lib/db/tenant-context'
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /**
  * Preview of a PDF bank statement: the bank lines read from every page (inside
- * the portal, no outside service), the opening / closing balance and any
+ * the portal, no outside service; scanned PDFs with OCR), the opening / closing balance and any
  * warnings. Nothing is saved here; "Confirm import" saves the statement.
  */
 async function handlePOST(req: Request) {
@@ -24,10 +24,11 @@ async function handlePOST(req: Request) {
   try {
     const statement = await readPdfStatement(buf);
     return Response.json(
-      { ...statement, message: statement.scanned ? SCANNED_PDF_MESSAGE : undefined },
+      { ...statement, message: statement.scanned && !statement.rows.length ? SCANNED_PDF_MESSAGE : undefined },
       { headers: { "Cache-Control": "private,no-store" } },
     );
-  } catch {
+  } catch (error) {
+    console.error("statement PDF could not be read", (error as Error).message);
     return Response.json(
       { error: "Unable to read this PDF. Check whether it is password-protected; if so, save an unlocked copy and upload that." },
       { status: 422 },

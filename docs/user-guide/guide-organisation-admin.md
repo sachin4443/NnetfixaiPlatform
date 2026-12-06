@@ -251,7 +251,7 @@ Menu: **Financial intelligence**. Choose the company and financial year at the t
 
 1. **Upload statement:** choose the bank's statement as PDF (downloaded from net-banking), Excel or CSV. The portal reads the lines itself, works out withdrawal and deposit from the running balance, and shows how many lines agree with the balance. Review and import.
 2. A statement saved as **Awaiting PDF extraction** is read with **Read lines from PDF**.
-3. A **scanned** PDF (a photo of paper) has no text to read. Download the statement again from net-banking as PDF or Excel.
+3. A **scanned** PDF (a photo of paper) is read with OCR inside the portal (English, up to 40 pages). The preview says so and gives the OCR confidence: check those lines against the paper statement. If nothing can be read (unclear or rotated scan), download the statement again from net-banking as PDF or Excel.
 4. **Reconciliation:** book vouchers come from the Tally connection linked to the company (see Tally above) or from an imported voucher file. Run reconciliation, then **Approve** or **Reject** each match. Unmatched bank lines stay listed.
 5. A wrong statement can be deleted with its lines in **Statement records**, unless one of its matches was approved.
 

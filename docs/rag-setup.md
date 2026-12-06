@@ -1,148 +1,60 @@
-# RAG in NETFIX — setup and integration
+# RAG knowledge base — how it works
 
-**There is nothing to set up.** RAG is already built, wired into the UI, and
-verified against your live database. No new integration, no environment
-variables, no migration to run.
+Menu: **RAG workspace → RAG knowledge base**. Upload source documents and search
+them. Each organisation's documents stay in its own database.
 
-This guide covers what exists, how to use it, what was verified, and the one
-real gap.
+## Works on any server (no AI key needed)
 
----
-
-## What was verified on 2026-11-22
-
-Checked directly against your Neon instance and the running app:
-
-| Check | Result |
-| --- | --- |
-| `pgvector` extension | **installed**, `vector@0.8.7` |
-| `rag_documents`, `rag_document_chunks` | **exist**; `embedding` column is the pgvector `vector` type |
-| `email_knowledge_chunks` + 16 other `email_*` tables | **exist** |
-| Embedding model `openai/text-embedding-3-small` | **valid** in the live AI Gateway model list; 1536 dims, matching `vector(1536)` |
-| `/api/rag/documents`, `/api/rag/search` | **live**, return 401 without a session (correctly guarded) |
-| `/api/email-intelligence/knowledge`, `/ask` | **live**, correctly guarded |
-| `npx tsc --noEmit` | **clean**, exit 0 |
-| Row counts | `rag_documents` 0, `email_knowledge_chunks` 0, `email_accounts` 0 |
-
-The zero row counts are the whole story: the machinery is ready and idle
-because **no documents have been uploaded and no mailbox has been connected**.
-
-## You have two separate RAG systems
-
-| | Document RAG | Email RAG |
+| | Without an AI key (default on IIS / own server) | With an AI key |
 | --- | --- | --- |
-| Tables | `rag_documents`, `rag_document_chunks` | `email_knowledge_chunks` |
-| Source | You upload files manually | Automatic, from IMAP sync |
-| UI | Nav → **RAG knowledge base** | Email Intelligence views |
-| Endpoints | `/api/rag/documents`, `/api/rag/search` | `/api/email-intelligence/{knowledge,search,ask,reply}` |
-| Ready now? | **Yes — use it immediately** | Yes, but needs a mailbox connected first |
-| Answer generation | **No** — returns ranked passages only | **Yes** — `/ask` writes an answer from retrieved context |
+| Upload PDF, Word (.docx), text, Markdown, CSV (up to 4 MB) | Yes | Yes |
+| Scanned (image) PDF | Read with OCR inside the portal (Tesseract, English, first 40 pages) | Same |
+| Search | **Keyword search**: Postgres full-text search, word forms match (appeal / appeals, file / filing); score = share of the question's words found | **Meaning search** (pgvector), keyword search when nothing is found that way |
+| Delete a document | Yes (Delete right on Matter documents) | Yes |
 
----
+The AI key is `AI_GATEWAY_API_KEY` (Vercel AI Gateway, model
+`openai/text-embedding-3-small`, 1536 dimensions) set in the server's
+environment. Without it, or when the service fails, nothing breaks: documents
+are indexed with `processing_status = 'indexed (keyword search)'` and found by
+words. Set `RAG_EMBEDDINGS=off` to keep keyword search even with a key.
+Documents uploaded without a key are not embedded later; upload them again
+after adding a key if meaning search is wanted for them.
 
-## Using Document RAG (works right now)
-
-1. Sign in to NETFIX.
-2. Left nav → **RAG knowledge base**.
-3. In **Add source document**:
-   - **Document title** — e.g. `FY25 assessment order`
-   - **Choose a file** — PDF, DOCX, TXT, Markdown or CSV, up to **4 MB**
-   - Press **Upload and index**
-4. In **Search across documents**, type a question in plain language —
-   *Search documents by meaning...* — and press search. You get the top 8
-   passages with source title and a similarity score.
-
-### What happens on upload
+## What happens on upload
 
 ```
-file → extract text → chunk (1200 chars, 150 overlap)
-     → embed each chunk (AI Gateway, text-embedding-3-small)
-     → original file to Vercel Blob (private)
-     → text + chunks + vectors to Neon, in one transaction
+file → text (PDF text layer, or OCR for a scanned PDF; Word; text)
+     → passages of about 1200 characters (150 overlap)
+     → embeddings when an AI key is set (else none)
+     → file kept in the portal's private storage
+     → rag_documents + rag_document_chunks in one transaction
 ```
 
-Extraction is real, not a stub: `pdf-parse` for PDF, `mammoth` for DOCX, plain
-UTF-8 for TXT/MD/CSV.
+Full-text index: migration `0010_rag_keyword_search.sql`
+(`gin (to_tsvector('english', chunk_text))`), applied automatically.
 
-### Security properties already in place
+## Security
 
-- Every query is scoped by `userId` from the Better Auth session — both the
-  search and the document list. One user can never retrieve another's chunks.
-- Files go to Blob with `access: 'private'`, under `rag/{userId}/{uuid}/{name}`.
-- If embedding or the DB write fails after the Blob upload, the orphaned file is
-  deleted (`del(blobUrl)` in the catch block).
-- Provider and database internals are never echoed to the client; only the
-  known parse errors are.
+- Every endpoint needs a sign-in (401 without one) and the Matter documents
+  right; members work on their organisation's documents only.
+- The search text is passed to Postgres as a parameter, never as SQL.
+- Errors from storage, database or the AI service stay in the server log.
 
-### The one limitation
+## Email RAG
 
-A **scanned** PDF is rejected with:
+Email Intelligence keeps its own passages (`email_knowledge_chunks`) from
+connected mailboxes. Writing an answer ("Ask") needs the AI key.
 
-> `No text could be extracted from this file. Scanned PDFs need OCR before indexing.`
+## Tests
 
-This is the same text-layer limitation as the n8n extractor — `pdf-parse` reads
-an existing text layer, it does not OCR. If you need scanned documents in RAG,
-that is the point where the PaddleOCR stack in `ocr/` earns its keep: OCR the
-file, then index the resulting text.
-
----
-
-## Using Email RAG
-
-This one is automatic but needs a mailbox first, because `email_accounts` is
-empty.
-
-1. Email Intelligence → connect an IMAP account (host, port, username, and an
-   app password — sealed into the Blob credential vault, never stored in plain
-   text).
-2. Run a sync. Messages land in `email_messages`.
-3. The pipeline classifies, summarises and then calls `indexEmailKnowledge`,
-   which embeds four labelled sections per email — `header`, `summary`, `body`,
-   `attachment` — so a hit tells you which part of the email it came from.
-4. Ask questions via `/api/email-intelligence/ask`, which retrieves and then
-   generates a grounded answer.
-
-Email RAG inherits the email access rules: `accessibleCategories(role)` filters
-retrieval by role, so a semantic query can never surface a Restricted or Legally
-privileged email to a role that may not read it. Re-indexing replaces the
-previous chunks for a message, so the index never accumulates duplicates.
-
----
-
-## The gap worth closing
-
-**Document RAG retrieves but does not answer.** `/api/rag/search` returns ranked
-passages; there is no generation step, so the UI shows you chunks to read rather
-than an answer to your question.
-
-Email RAG already has this — `/api/email-intelligence/ask` retrieves and then
-generates. Adding the same to Document RAG means:
-
-- a new `/api/rag/ask` route: embed the question, retrieve top-k, pass the
-  passages to `generateText` with a citation-grounded prompt, return the answer
-  plus the sources it used
-- an answer panel in `components/rag-knowledge-base.tsx` above the passage list
-
-It reuses the embedding model, the pgvector query and the auth scoping that
-already exist, so it is a small addition rather than new infrastructure. Say the
-word and I will build it.
-
-## If you want RAG over something else
-
-The same pattern extends to any corpus — the finance OCR statement lines, the
-organisation master, or matter files. Each needs a chunks table with a
-`vector(1536)` column, an indexing function, and a permission-scoped search.
-`lib/email-intelligence/rag-index.ts` is the reference implementation to copy.
+`scripts/tests/rag.test.mjs` (16 checks): text, text PDF and scanned PDF
+upload, unsupported file refused, keyword search, word forms, no match, SQL
+text, empty question, delete and clean-up.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
+| Symptom | Cause |
 | --- | --- |
-| `Embedding service is temporarily unavailable.` | AI Gateway call failed. It is zero-config in v0 previews and Vercel deployments — no key to set. Retry; if it persists, check the deployment's Gateway access. |
-| `No text could be extracted from this file.` | Scanned PDF or image-only document. Needs OCR first. |
-| `Unsupported file type.` | Only PDF, DOCX, TXT, MD, CSV are accepted. |
-| `Files must be between 1 byte and 4 MB.` | Hard cap in `/api/rag/documents`. |
-| `No matching passages yet.` | Nothing indexed for your user. Upload a document first. |
-| `Vector search is temporarily unavailable.` | The pgvector query threw. `vector@0.8.7` is confirmed installed, so check the server log for the real error. |
-| 401 on every call | No Better Auth session. Sign in. |
-| Documents list is empty but you uploaded | RAG is per-user. Confirm you are signed in as the same account that uploaded. |
+| "No text could be read from this file, even with OCR" | Unclear, rotated or password-protected scan |
+| Header says "keyword search" | No AI key set (normal on your own server) |
+| Search finds nothing | None of the question's words appear in the documents; try other words |

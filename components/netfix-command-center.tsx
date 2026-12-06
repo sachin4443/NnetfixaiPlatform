@@ -16,6 +16,8 @@ import { HomeView } from './home-view'
 import { SignOutButton } from './sign-out-button'
 import { IntegrationsCenter } from './saas/integrations-center'
 import { OrganizationSettings } from './saas/organization-settings'
+import { EmployeeCenter } from './employees/employee-center'
+import { ImportCenter } from './imports/import-center'
 import { SupportBanner } from './saas/support-banner'
 import {
   Activity,
@@ -52,6 +54,8 @@ import {
   SlidersHorizontal,
   Swords,
   UsersRound,
+  IdCard,
+  FileSpreadsheet,
   Wallet,
   FileCheck2,
   FileText,
@@ -170,6 +174,10 @@ export const navGroups = [
     ],
   },
   {
+    label: 'People',
+    items: [{ label: 'Employees', icon: IdCard }],
+  },
+  {
     label: 'Property intelligence',
     items: PROPERTY_MENUS.map((menu) => ({
       label: menu.view,
@@ -193,6 +201,7 @@ export const navGroups = [
       { label: 'Analytics', icon: Activity },
       { label: 'Mail settings', icon: Settings2 },
       { label: 'Integrations & data sources', icon: PlugZap },
+      { label: 'Import center', icon: FileSpreadsheet },
     ],
   },
   {
@@ -384,7 +393,7 @@ export function NetfixCommandCenter({ user, organization }: { user: { name: stri
       <main className={`transition-all duration-300 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[246px]'}`}>
         <header className="sticky top-0 z-20 flex h-[72px] items-center gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-xl sm:px-7"><button onClick={() => setMobileNavOpen(true)} className="rounded-lg p-2 text-slate-400 lg:hidden" aria-label="Open navigation"><Menu className="size-5" /></button><div className="hidden items-center gap-2 text-sm font-semibold text-[#102d4b] sm:flex"><span className="flex size-7 items-center justify-center rounded-lg bg-muted text-primary"><ShieldCheck className="size-4" /></span>{orgName} <ChevronDown className="size-3.5 text-slate-400" /></div><div className="relative ml-auto flex w-full max-w-[390px] items-center"><Search className="absolute left-3 size-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search cases, documents, entities..." className="h-10 w-full rounded-xl border border-slate-200 bg-[#f8fbfd] pl-9 pr-16 text-xs text-[#102d4b] outline-none transition placeholder:text-slate-400 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/10" /><kbd className="absolute right-2 hidden rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[9px] font-medium text-slate-400 sm:block">⌘ K</kbd></div><div className="hidden items-center gap-1 sm:flex"><button onClick={() => openNotice('You have 8 unread alerts across deadlines and evidence reviews.')} className="relative rounded-xl p-2.5 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600" aria-label="Notifications"><Bell className="size-[18px]" /><span className="absolute right-2 top-2 size-1.5 rounded-full bg-cyan-500 ring-2 ring-white" /></button><button onClick={() => setAssistantOpen(true)} className="flex items-center gap-2 rounded-xl bg-[#08233f] px-3 py-2.5 text-[11px] font-semibold text-white shadow-[0_5px_14px_rgba(8,35,63,0.16)] transition hover:bg-[#123858]"><Sparkles className="size-3.5 text-cyan-300" />Ask Netfix</button><div className="ml-2 flex size-9 items-center justify-center rounded-full border border-cyan-100 bg-cyan-50 text-[11px] font-bold text-cyan-800">AS</div></div></header>
 
-        {active === 'Home' ? <HomeView groups={navGroups} firstName={firstName} onNavigate={selectWorkspace} /> : active === 'Financial intelligence' ? <FinanceWorkspace navigate={selectWorkspace} /> : active === 'RAG knowledge base' ? <RagKnowledgeBase /> : isEmailIntelligenceView(active) ? <EmailIntelligenceWorkspace view={active} onNavigate={selectWorkspace} /> : isPropertyIntelligenceView(active) ? <PropertyIntelligenceWorkspace view={active} onNavigate={selectWorkspace} onNotice={openNotice} /> : active === 'New matter' ? <MatterIntakeView onAction={openNotice} /> : active === 'User rights' ? <UserRightsCenter onAction={openNotice} /> : active === 'Integrations & data sources' ? <IntegrationsCenter /> : active === 'Settings' ? <OrganizationSettings /> : active === 'Organisation master' ? <OrganisationMaster onAction={openNotice} /> : active === 'Organisation report' ? <OrganisationReport onAction={openNotice} /> : active === 'Executive dashboard' ? <OrganisationDashboard onAction={openNotice} /> : active === 'Executive dashboard legacy' ? <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9"><div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><span className="size-1.5 rounded-full bg-cyan-500" />Thursday, 26 September 2026</div><h1 className="text-[28px] font-semibold tracking-[-0.04em] text-[#102d4b] sm:text-[32px]">Good morning, {firstName}<span className="text-cyan-500">.</span></h1><p className="mt-1 text-[13px] text-slate-500">Here&apos;s the intelligence brief for MARG Group.</p></div><div className="flex items-center gap-2"><button onClick={() => { const next = timeframe === 'Last 30 days' ? 'Last 90 days' : 'Last 30 days'; setTimeframe(next); openNotice(`Showing intelligence for ${next.toLowerCase()}.`) }} className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm hover:bg-slate-50"><Filter className="size-3.5" />{timeframe}<ChevronDown className="size-3" /></button><button onClick={() => selectWorkspace('New matter')} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(8,170,200,0.2)] hover:bg-cyan-700"><Plus className="size-3.5" />New matter</button></div></div>
+        {active === 'Home' ? <HomeView groups={navGroups} firstName={firstName} onNavigate={selectWorkspace} /> : active === 'Financial intelligence' ? <FinanceWorkspace navigate={selectWorkspace} /> : active === 'RAG knowledge base' ? <RagKnowledgeBase /> : isEmailIntelligenceView(active) ? <EmailIntelligenceWorkspace view={active} onNavigate={selectWorkspace} /> : isPropertyIntelligenceView(active) ? <PropertyIntelligenceWorkspace view={active} onNavigate={selectWorkspace} onNotice={openNotice} /> : active === 'New matter' ? <MatterIntakeView onAction={openNotice} /> : active === 'User rights' ? <UserRightsCenter onAction={openNotice} /> : active === 'Integrations & data sources' ? <IntegrationsCenter /> : active === 'Employees' ? <EmployeeCenter /> : active === 'Import center' ? <ImportCenter /> : active === 'Settings' ? <OrganizationSettings /> : active === 'Organisation master' ? <OrganisationMaster onAction={openNotice} /> : active === 'Organisation report' ? <OrganisationReport onAction={openNotice} /> : active === 'Executive dashboard' ? <OrganisationDashboard onAction={openNotice} /> : active === 'Executive dashboard legacy' ? <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9"><div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"><span className="size-1.5 rounded-full bg-cyan-500" />Thursday, 26 September 2026</div><h1 className="text-[28px] font-semibold tracking-[-0.04em] text-[#102d4b] sm:text-[32px]">Good morning, {firstName}<span className="text-cyan-500">.</span></h1><p className="mt-1 text-[13px] text-slate-500">Here&apos;s the intelligence brief for MARG Group.</p></div><div className="flex items-center gap-2"><button onClick={() => { const next = timeframe === 'Last 30 days' ? 'Last 90 days' : 'Last 30 days'; setTimeframe(next); openNotice(`Showing intelligence for ${next.toLowerCase()}.`) }} className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm hover:bg-slate-50"><Filter className="size-3.5" />{timeframe}<ChevronDown className="size-3" /></button><button onClick={() => selectWorkspace('New matter')} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(8,170,200,0.2)] hover:bg-cyan-700"><Plus className="size-3.5" />New matter</button></div></div>
 
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><MetricCard label="Active cases" value="42" detail="Across 6 entities" icon={BriefcaseBusiness} accent="bg-blue-50 text-blue-600" trend="+4.8%" /><MetricCard label="High-risk matters" value="08" detail="3 need attention today" icon={AlertTriangle} accent="bg-rose-50 text-rose-600" /><MetricCard label="Upcoming deadlines" value="17" detail="Next 30 days" icon={CalendarClock} accent="bg-amber-50 text-amber-600" trend="2 urgent" /><MetricCard label="Financial exposure" value="₹18.6 Cr" detail="₹4.2 Cr under review" icon={ReceiptIndianRupee} accent="bg-emerald-50 text-emerald-600" trend="-8.2%" /></div>
 

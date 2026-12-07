@@ -1,4 +1,7 @@
 import { embeddingsConfigured, tryEmbed } from '@/lib/rag'
+import { embeddingModelId } from '@/lib/ai/provider'
+import { pool } from '@/lib/db/index'
+import { ensureEmbeddingColumns } from '@/lib/ai/embeddings-backfill'
 import { extractDocumentText } from '@/lib/documents/extract-text'
 import { put, del } from '@/lib/storage'
 import { NextResponse } from 'next/server'
@@ -121,6 +124,10 @@ async function handlePOST(request: Request) {
       })))
       return insertedDocument
     })
+    if (embeddings) {
+      await ensureEmbeddingColumns()
+      await pool.query('UPDATE rag_document_chunks SET embedding_model = $1 WHERE document_id = $2', [embeddingModelId(), document.id])
+    }
     return NextResponse.json({ id: document.id, title: document.title, chunk_count: chunks.length, search: embeddings ? 'meaning' : 'keyword', note }, { status: 201 })
   } catch (error) {
     if (blobUrl) await del(blobUrl).catch(() => undefined)

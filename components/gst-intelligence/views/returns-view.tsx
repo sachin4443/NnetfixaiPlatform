@@ -5,6 +5,7 @@ import { CalendarClock, FileSpreadsheet, ShieldCheck, Upload } from 'lucide-reac
 import { Button, Card, CardHeader, Field, Metric, ViewHeader, formatAmount, formatDate, inputClass, matchTone } from '../primitives'
 import { postGst, useSurface, type SurfaceProps } from './shared'
 import { Outcome, Pill, SimpleTable, Warnings, fileInputClass } from './bits'
+import { FilingEvidence } from './filing-view'
 
 type CalendarRow = { form: string; provision: string; description: string; period: string; dueDate: string; frequency: string; daysFromToday: number; status: string; warnings: string[] }
 type ReconRow = { supplierGstin: string; supplierName: string; invoiceNumber: string; invoiceDate: string; bookValue: number; bookTax: number; gstr2bValue: number | null; gstr2bTax: number | null; status: string; difference: number; action: string; provision: string }
@@ -37,7 +38,8 @@ function statusTone(status: string) {
 }
 
 /** Menu 08 — Returns & Reconciliation: calendar, GSTR-2B upload and ITC test. */
-export function ReturnsView({ panel, scope, companyId, onNotice, onRefresh }: SurfaceProps) {
+export function ReturnsView({ panel, scope, companyId, lookups, onNotice, onRefresh }: SurfaceProps) {
+  if (panel === 'Filing evidence') return <FilingEvidence companyId={companyId} lookups={lookups} onNotice={onNotice} onRefresh={onRefresh} />
   if (panel === 'GSTR-2B reconciliation') return <Reconciliation scope={scope} companyId={companyId} onNotice={onNotice} onRefresh={onRefresh} />
   if (panel === 'ITC analysis') return <ItcPanel scope={scope} />
   return <Calendar scope={scope} />

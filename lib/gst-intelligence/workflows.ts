@@ -1,4 +1,5 @@
 import 'server-only'
+import { notify, type Severity } from '@/lib/notifications'
 import { createHash } from 'node:crypto'
 import * as XLSX from 'xlsx'
 import { sql, type SQL } from 'drizzle-orm'
@@ -70,7 +71,7 @@ async function jurisdictionForGstin(ownerUserId: string, gstin: string | null): 
 }
 
 /** The registered source used for documents an authorised user uploads by hand (spec §10.2, method 5). */
-async function manualUploadSource(ownerUserId: string): Promise<string> {
+export async function manualUploadSource(ownerUserId: string): Promise<string> {
   const existing = await rows(sql`select id from gst.legal_sources where owner_user_id = ${ownerUserId} and source_code = 'MANUAL_UPLOAD' limit 1`)
   if (existing[0]) return str(existing[0].id)
   const created = await rows(sql`
@@ -82,7 +83,7 @@ async function manualUploadSource(ownerUserId: string): Promise<string> {
   return str(created[0]?.id)
 }
 
-async function auditEvent(actor: WorkflowActor, action: string, entityType: string, entityId: string, detail: Record<string, unknown>, companyId: string | null = null, jurisdictionCode: string | null = null) {
+export async function auditEvent(actor: WorkflowActor, action: string, entityType: string, entityId: string, detail: Record<string, unknown>, companyId: string | null = null, jurisdictionCode: string | null = null) {
   await db.execute(sql`
     insert into gst.audit_events (owner_user_id, actor, action, entity_type, entity_id, company_id, jurisdiction_code, correlation_id, arguments_hash, result_status, detail)
     values (${actor.userId}, ${actor.userName}, ${action}, ${entityType}, ${entityId}, ${companyId}, ${jurisdictionCode}, ${newCorrelationId()},
@@ -399,7 +400,27 @@ export async function openReviewCase(actor: WorkflowActor, input: { reviewType: 
     values (${actor.userId}, ${input.reviewType}, ${input.title}, ${input.subjectId}, ${input.subjectTable}, ${input.jurisdictionCode ?? null}, ${input.companyId || null},
             ${input.priority}, 'PENDING', ${actor.userName}, now(), ${input.dueAt ?? null})
     returning id`)
-  return str(created[0]?.id)
+  const reviewCaseId = str(created[0]?.id)
+  if (input.subjectTable !== 'gst.update_queue') {
+    await notify({ ownerUserId: actor.userId, surface: 'GST notices & filings', severity: SEVERITY_OF[input.priority] ?? 'MEDIUM', category: 'REVIEW_CASE',
+      title: `Expert review needed: ${input.title}`.slice(0, 300),
+      body: `A ${input.reviewType.replaceAll('_', ' ').toLowerCase()} review case was opened by ${actor.userName} (${input.jurisdictionCode ?? 'national'}, priority ${input.priority}). Status: PENDING. Assign a verified expert in Auditor & Expert Panel → Review cases.`,
+      link: 'Auditor & Expert Panel|Review cases', sourceRef: `gst.review_cases:${reviewCaseId}`, detail: { reviewType: input.reviewType, subjectTable: input.subjectTable } })
+  }
+  return reviewCaseId
+}
+
+const SEVERITY_OF: Record<string, Severity> = { CRITICAL: 'CRITICAL', HIGH: 'HIGH', MEDIUM: 'MEDIUM', LOW: 'INFO' }
+
+/** GST modules a legal change touches (spec §10.8: a notification names the affected modules). */
+export function affectedModules(kind: string, rateChange: boolean, provisions: string[]): string[] {
+  const out = new Set<string>(['Legal Knowledge Library'])
+  if (rateChange || /RATE/.test(kind)) { out.add('GST Calculation Engine'); out.add('Returns & Reconciliation') }
+  if (provisions.length) { out.add('Legal Research & Remedies'); out.add('Notice Intelligence') }
+  if (provisions.some((p) => /Section (73|74|74A|75|107|112|129|130)\b/.test(p))) out.add('Litigation & Appeals')
+  if (provisions.some((p) => /Section (16|17|18|39|49)\b/.test(p))) out.add('Returns & Reconciliation')
+  if (/JUDGMENT|ORDER/.test(kind)) out.add('Litigation & Appeals')
+  return [...out]
 }
 
 export const REVIEW_CHECKLIST = [
@@ -472,6 +493,20 @@ export async function decideReview(actor: WorkflowActor, reviewCaseId: string, i
   }
   if (subject === 'gst.research_runs') {
     await db.execute(sql`update gst.research_runs set review_status = ${status}, updated_at = now() where id = ${subjectId} and owner_user_id = ${actor.userId}`)
+  }
+  if (subject === 'gst.case_law' && ['APPROVED', 'REJECTED'].includes(status)) {
+    // A verified judgment becomes searchable; a rejected one never is.
+    const approved = status === 'APPROVED'
+    await db.execute(sql`update gst.case_law set verification_status = ${approved ? 'LEGAL_REVIEWED' : 'REJECTED'}, treatment = case when ${approved} and treatment = 'PENDING' then 'GOOD_LAW' else treatment end, updated_at = now()
+                         where id = ${subjectId} and owner_user_id = ${actor.userId}`)
+    await db.execute(sql`update gst.rag_documents set publication_status = ${approved ? 'PUBLISHED' : 'REJECTED'}, verification_status = ${approved ? 'LEGAL_REVIEWED' : 'REJECTED'}, updated_at = now()
+                         where case_law_id = ${subjectId} and owner_user_id = ${actor.userId}`)
+    await db.execute(sql`update gst.source_documents set verification_status = ${approved ? 'LEGAL_REVIEWED' : 'REJECTED'} where id = (select source_document_id from gst.case_law where id = ${subjectId})`)
+  }
+  if (subject === 'gst.legal_document_versions' && status === 'APPROVED') {
+    await db.execute(sql`update gst.legal_document_versions set verification_status = 'LEGAL_REVIEWED', updated_at = now() where id = ${subjectId} and owner_user_id = ${actor.userId}`)
+    await db.execute(sql`update gst.legal_provisions p set source_text_status = 'LEGAL_REVIEWED', updated_at = now()
+                         where p.owner_user_id = ${actor.userId} and exists (select 1 from gst.provision_versions pv where pv.provision_id = p.id and pv.source_document_version_id = ${subjectId})`)
   }
   if (subject === 'gst.notices') {
     await db.execute(sql`update gst.notices set review_status = ${status}, updated_at = now() where id = ${subjectId} and owner_user_id = ${actor.userId}`)
@@ -658,6 +693,13 @@ async function processLegalUpdate(actor: WorkflowActor, input: { fileName: strin
   })
   await setUpdateState(actor, queueId, 'REVIEW_PENDING', 'Waiting for a verified expert to approve, return or reject.', sql`, review_case_id = ${reviewCaseId}, notes = ${`source_document:${str(sourceDocument[0]?.id)}`}`)
   await auditEvent(actor, 'ingest', 'update_queue', queueId, { fileHash: contentHash, kind: classification.kind, reference: instrument.referenceNumber, priority }, null, jurisdictionCode)
+  const modules = affectedModules(classification.kind, Boolean(instrument.rateChange), provisions.map((p) => str(p.provision_reference)))
+  const [sourceRow] = await rows(sql`select name from gst.legal_sources where id = ${sourceId} limit 1`)
+  await notify({ ownerUserId: actor.userId, surface: 'GST notices & filings', severity: SEVERITY_OF[priority] ?? 'MEDIUM', category: 'LEGAL_UPDATE',
+    title: `New ${classification.kind.replaceAll('_', ' ').toLowerCase()}: ${instrument.referenceNumber ?? instrument.title ?? input.fileName}`.slice(0, 300),
+    body: [`Source: ${str(sourceRow?.name) || 'upload'}${externalUrl.startsWith('http') ? ` (${externalUrl})` : ''}.`, `Detected: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.`,
+      `Status: REVIEW PENDING — not yet law in the library; an expert must approve before publishing.`, `${diffSummary}`, `Impact: ${impactSummary}`, `Modules: ${modules.join(', ')}.`].join(' '),
+    link: 'Automatic Legal Updates|Update queue', sourceRef: `gst.update_queue:${queueId}`, detail: { queueId, priority, modules, reviewCaseId, kind: classification.kind } })
   return { queueId, state: 'REVIEW_PENDING', reviewCaseId, classification, instrument, priority, diffSummary, impactSummary, ocr: read.ocr }
 }
 
@@ -768,6 +810,16 @@ export async function actOnUpdate(actor: WorkflowActor, queueId: string, action:
   await setUpdateState(actor, queueId, 'PUBLISHED', `Published as version ${versionNumber} (effective ${effectiveFrom}); ${ordinal} passage(s) indexed.`,
     sql`, published_at = now(), target_document_id = ${documentId}, target_version_id = ${versionId}`)
   await auditEvent(actor, 'publish', 'legal_document', documentId, { queueId, versionId, versionNumber, effectiveFrom, chunks: ordinal }, null, str(item.jurisdiction_code))
+  // Blueprint step 20: tell users the published change and what it affects.
+  const impactedProvisions = (Array.isArray(item.impacted_provisions) ? item.impacted_provisions as { reference?: string }[] : []).map((p) => str(p.reference)).filter(Boolean)
+  const impactedCompanies = (Array.isArray(item.impacted_companies) ? item.impacted_companies as { name?: string }[] : []).map((c) => str(c.name)).filter(Boolean)
+  const modules = affectedModules(str(item.document_kind), /rate/i.test(str(item.diff_summary) + str(item.title)), impactedProvisions)
+  await notify({ ownerUserId: actor.userId, surface: 'GST notices & filings', severity: SEVERITY_OF[str(item.priority)] ?? 'MEDIUM', category: 'LEGAL_UPDATE_PUBLISHED',
+    title: `Published: ${str(item.reference_number) || str(item.title) || 'legal update'} (effective ${effectiveFrom})`.slice(0, 300),
+    body: [`Approved by a verified expert and published as version ${versionNumber} by ${actor.userName} on ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.`,
+      `Source: ${str(item.external_url)}.`, impactedProvisions.length ? `Provisions: ${impactedProvisions.join(', ')}.` : '', impactedCompanies.length ? `Companies to look at: ${impactedCompanies.slice(0, 20).join(', ')}.` : '',
+      `Modules: ${modules.join(', ')}. Calculations, research and Ask Netfix use the new text from its effective date.`].filter(Boolean).join(' '),
+    link: 'Automatic Legal Updates|Update queue', sourceRef: `gst.update_queue:${queueId}`, detail: { queueId, versionId, modules, companies: impactedCompanies.slice(0, 50) } })
   return { queueId, state: 'PUBLISHED', documentId, versionId, versionNumber, chunks: ordinal }
 }
 
@@ -955,7 +1007,7 @@ function queryWords(question: string): string[] {
  * date the question concerns. Unpublished passages are never returned as
  * authority. The organisation's own RAG documents are added, labelled.
  */
-export async function searchGstKnowledge(ownerUserId: string, question: string, options: { asOfDate?: string; jurisdictionCode?: string | null; limit?: number } = {}): Promise<KnowledgeHit[]> {
+export async function searchGstKnowledge(ownerUserId: string, question: string, options: { asOfDate?: string; jurisdictionCode?: string | null; limit?: number; fullText?: boolean } = {}): Promise<KnowledgeHit[]> {
   const words = queryWords(question)
   const limit = Math.min(options.limit ?? 12, 40)
   const asOf = options.asOfDate ?? today()
@@ -966,10 +1018,19 @@ export async function searchGstKnowledge(ownerUserId: string, question: string, 
     ? sql` and jurisdiction_code in (${options.jurisdictionCode}, 'IN-CENTRAL')` : sql``
 
   if (sectionRefs.length) {
-    const exact = await rows(sql`select p.id, p.provision_reference, p.heading, p.document_id, d.title, d.authority_level, d.legal_effect, p.source_text_status
+    // The wording in force on the as-of date (spec §4: law as it applied on the transaction date).
+    const exact = await rows(sql`select p.id, p.provision_reference, p.heading, p.document_id, d.title, d.authority_level, d.legal_effect, p.source_text_status,
+                                        v.operative_text, v.effective_from as version_from, v.change_type
                                  from gst.legal_provisions p join gst.legal_documents d on d.id = p.document_id
+                                 left join lateral (select operative_text, effective_from, change_type from gst.provision_versions pv
+                                                    where pv.provision_id = p.id and pv.operative_text is not null and pv.effective_from <= ${asOf}::date
+                                                    order by pv.effective_from desc, pv.version_number desc limit 1) v on true
                                  where p.owner_user_id = ${ownerUserId} and p.provision_reference = any(${sqlArray(provisionRefs(sectionRefs))}) limit 10`)
-    for (const row of exact) hits.push({ kind: 'provision', id: str(row.id), title: `${str(row.provision_reference)} — ${str(row.heading)}`, locator: `${str(row.title)}, ${str(row.provision_reference)}`, excerpt: str(row.heading), authorityLevel: num(row.authority_level) || 2, legalEffect: str(row.legal_effect), status: str(row.source_text_status), score: 1, documentId: str(row.document_id), provisionId: str(row.id), caseLawId: null, chunkId: null })
+    for (const row of exact) {
+      const wording = str(row.operative_text)
+      const locator = `${str(row.title)}, ${str(row.provision_reference)}${row.version_from ? ` (text in force from ${new Date(String(row.version_from)).toISOString().slice(0, 10)})` : ''}`
+      hits.push({ kind: 'provision', id: str(row.id), title: `${str(row.provision_reference)} — ${str(row.heading)}`, locator, excerpt: wording ? wording.slice(0, options.fullText ? 20000 : 1200) : str(row.heading), authorityLevel: num(row.authority_level) || 2, legalEffect: str(row.legal_effect), status: wording ? 'OFFICIAL_TEXT' : str(row.source_text_status), score: 1, documentId: str(row.document_id), provisionId: str(row.id), caseLawId: null, chunkId: null })
+    }
   }
   if (words.length) {
     const [provisions, documents, judgments, passages] = await Promise.all([
@@ -990,7 +1051,7 @@ export async function searchGstKnowledge(ownerUserId: string, question: string, 
       rows(sql`select id, citation, case_name, court, judgment_date, headnote, ratio, precedential_value, treatment, verification_status,
                       ts_rank(to_tsvector('english', coalesce(case_name, '') || ' ' || coalesce(headnote, '') || ' ' || coalesce(ratio, '') || ' ' || coalesce(provisions_considered, '')), to_tsquery('english', ${tsquery})) as rank
                from gst.case_law
-               where owner_user_id = ${ownerUserId}
+               where owner_user_id = ${ownerUserId} and verification_status <> 'REJECTED'
                  and to_tsvector('english', coalesce(case_name, '') || ' ' || coalesce(headnote, '') || ' ' || coalesce(ratio, '') || ' ' || coalesce(provisions_considered, '')) @@ to_tsquery('english', ${tsquery})
                  and (judgment_date is null or judgment_date <= ${asOf}::date)
                order by rank desc limit 8`),
@@ -1000,6 +1061,9 @@ export async function searchGstKnowledge(ownerUserId: string, question: string, 
                where c.owner_user_id = ${ownerUserId} and r.publication_status = 'PUBLISHED'
                  and to_tsvector('english', c.content) @@ to_tsquery('english', ${tsquery})
                  and (r.as_of_date is null or r.as_of_date <= ${asOf}::date)
+                 -- An official text superseded by a later loaded version (still before the as-of date) is not repeated.
+                 and not (r.document_class = 'STATUTE_TEXT' and exists (select 1 from gst.rag_documents r2 where r2.legal_document_id = r.legal_document_id
+                          and r2.document_class = 'STATUTE_TEXT' and r2.publication_status = 'PUBLISHED' and r2.as_of_date > r.as_of_date and r2.as_of_date <= ${asOf}::date))
                order by rank desc limit 12`),
     ])
     const authorityWeight = (level: number) => 1 + (10 - Math.min(Math.max(level || 9, 1), 10)) / 10

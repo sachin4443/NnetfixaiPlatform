@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { generateText } from 'ai'
+import { chatAvailable, chatModel } from '@/lib/ai/provider'
 import { withTenant } from '@/lib/db/tenant-context'
 import { loadProfile } from '@/lib/account/profile'
 import { helpViewer, type HelpViewer } from '@/lib/help/viewer'
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 30
 
 const MODEL = process.env.HELP_ASSISTANT_MODEL || 'openai/gpt-6.1-sol-fast'
-const aiEnabled = () => process.env.HELP_ASSISTANT_AI !== 'off' && Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)
+const aiEnabled = () => chatAvailable('HELP_ASSISTANT_AI')
 
 // A few questions a minute per person is plenty for a help assistant.
 const recent = new Map<string, number[]>()
@@ -112,7 +113,7 @@ async function handlePOST(request: Request) {
     const languageName = language === 'hinglish' ? 'Hinglish (Hindi in Roman script, simple words)' : helpLanguageInfo(language).english
     try {
       const { text } = await generateText({
-        model: MODEL,
+        model: chatModel(MODEL),
         instructions: `You are the help assistant of the VantaCore AI Legal & Financial ERP portal. You are talking to ${role}.
 Answer ONLY from the HELP ARTICLES and MENUS given. Never invent menus, buttons or features. If the answer is not there, say so briefly and suggest asking the administrator.
 Keep button names exactly as given, in English, in double quotes. Give short numbered steps. At most 140 words.

@@ -1,8 +1,8 @@
-import { embedMany } from 'ai'
+import { embedValues } from '@/lib/ai/provider'
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/index'
 import { emailKnowledgeChunks, emailMessages } from '@/lib/db/schema'
-import { EMBEDDING_MODEL, ROLE_CATEGORY_ACCESS, canonicalNotificationRole } from './constants'
+import { ROLE_CATEGORY_ACCESS, canonicalNotificationRole } from './constants'
 import { chunkText } from './text'
 
 export type IndexableEmail = {
@@ -56,8 +56,7 @@ export async function indexEmailKnowledge(email: IndexableEmail): Promise<number
 
   let embeddings: number[][]
   try {
-    const result = await embedMany({ model: EMBEDDING_MODEL, values: pieces.map((p) => p.text) })
-    embeddings = result.embeddings
+    embeddings = await embedValues(pieces.map((p) => p.text))
   } catch (error) {
     console.error('[v0] Email embedding failed:', error instanceof Error ? error.message : error)
     return 0
@@ -139,7 +138,7 @@ export async function searchEmailKnowledge(input: {
   const topK = Math.min(Math.max(input.topK ?? 8, 1), 25)
   let queryVector: string
   try {
-    const { embeddings } = await embedMany({ model: EMBEDDING_MODEL, values: [input.query] })
+    const embeddings = await embedValues([input.query])
     queryVector = JSON.stringify(embeddings[0])
   } catch (error) {
     console.error('[v0] Email search embedding failed:', error instanceof Error ? error.message : error)

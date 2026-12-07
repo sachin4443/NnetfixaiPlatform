@@ -1,5 +1,6 @@
 import 'server-only'
 import { generateText } from 'ai'
+import { chatAvailable, chatModel } from '@/lib/ai/provider'
 import { pool } from '@/lib/db/index'
 import { keywordSearch, type Passage } from '@/lib/rag'
 import { searchArticles, searchMenus, detectLanguage } from '@/lib/help/search'
@@ -21,11 +22,11 @@ import { ensureGstReferenceData } from '@/lib/gst-intelligence/seed'
 
 export type AskViewer = { ownerId: string; audience: Audience; can: (surface: string, action: string) => boolean }
 export type AskFact = { key: string; label: string; value: string; detail?: string; menu: string }
-export type AskSource = { kind: 'record' | 'document' | 'gst-law' | 'help'; title: string; excerpt: string; menu?: string | null; score?: number }
+export type AskSource = { kind: 'record' | 'document' | 'gst-law' | 'help'; title: string; excerpt: string; menu?: string | null; score?: number; quote?: string; note?: string }
 export type AskAnswer = { answer: string; source: 'ai' | 'composed'; language: 'hi' | 'hinglish' | 'en'; facts: AskFact[]; sources: AskSource[] }
 
 const MODEL = process.env.ASK_NETFIX_MODEL || process.env.HELP_ASSISTANT_MODEL || 'openai/gpt-6.1-sol-fast'
-const aiEnabled = () => process.env.ASK_NETFIX_AI !== 'off' && Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)
+const aiEnabled = () => chatAvailable('ASK_NETFIX_AI')
 
 const inr = (value: unknown) => `₹${Number(value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 const date = (value: unknown) => (value ? new Date(String(value)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
@@ -187,20 +188,51 @@ async function documentPassages(viewer: AskViewer, question: string): Promise<As
   return passages.filter((p) => p.similarity >= 0.3).map((p) => ({ kind: 'document', title: `${p.title}${p.section_title ? ` — ${p.section_title}` : ''}`, excerpt: p.chunk_text.replace(/\s+/g, ' ').slice(0, 320), menu: 'RAG knowledge base', score: p.similarity }))
 }
 
-const GST_HINT = /\b(gst|itc|input tax|gstr|section\s*\d|sec\.?\s*\d|u\/s|cgst|sgst|igst|notice|demand|appeal|refund|e-?invoice|e-?way|hsn|sac|reverse charge|rcm|drc|scn|notification|circular)\b/i
+const GST_HINT = /\b(gst|itc|input tax|gstr|section\s*\d+|sec\.?\s*\d+|u\/s|cgst|sgst|igst|notice|demand|appeal|refund|e-?invoice|e-?way|hsn|sac|reverse charge|rcm|drc|scn|notification|circular)\b/i
 
 async function gstLaw(viewer: AskViewer, question: string): Promise<AskSource[]> {
   if (!viewer.can('GST notices & filings', 'view') || !GST_HINT.test(question)) return []
   try {
     await ensureGstReferenceData(viewer.ownerId)
-    const hits = await searchGstKnowledge(viewer.ownerId, question, { limit: 5 })
+    const hits = await searchGstKnowledge(viewer.ownerId, question, { limit: 5, fullText: true })
     // A question naming a section is answered by that section, not by loose word matches.
     const exact = hits.filter((hit) => hit.kind === 'provision' && hit.score === 1)
-    return (exact.length ? exact : hits).map((hit) => ({ kind: 'gst-law', title: hit.title, excerpt: `${hit.locator}${hit.excerpt && hit.excerpt !== hit.title ? ` — ${hit.excerpt.slice(0, 260)}` : ''} (authority level ${hit.authorityLevel}, ${hit.legalEffect.replaceAll('_', ' ').toLowerCase()})`, menu: 'GST intelligence', score: hit.score }))
+    return (exact.length ? exact : hits).map((hit) => {
+      const official = hit.status === 'OFFICIAL_TEXT'
+      const text = official ? focusClause(hit.excerpt, question) : { text: hit.excerpt.slice(0, 260), note: null }
+      const quoted = text.text && text.text !== hit.title ? ` — ${official ? `“${text.text}”` : text.text}` : ''
+      return { kind: 'gst-law', title: hit.title, excerpt: `${hit.locator}${quoted}${text.note ? ` [${text.note}]` : ''} (authority level ${hit.authorityLevel}, ${hit.legalEffect.replaceAll('_', ' ').toLowerCase()})`, menu: 'GST intelligence', score: hit.score, quote: official ? text.text : undefined, note: text.note ?? undefined }
+    })
   } catch (error) {
     console.error('Ask Netfix GST search skipped:', (error as Error).message.slice(0, 200))
     return []
   }
+}
+
+/**
+ * The clause a question names ("Section 16(2)(aa)") out of the official wording of the
+ * section, so the answer quotes it instead of the whole section. Says so when the loaded
+ * text has no such clause (e.g. a clause inserted after that consolidation).
+ */
+export function focusClause(wording: string, question: string): { text: string; note: string | null } {
+  const labels = [...(question.match(/(?:section|sec\.?|u\/s)\s*\d{1,3}[A-Z]?\s*((?:\(\s*[0-9a-zA-Z]{1,5}\s*\)\s*)+)/i)?.[1] ?? '').matchAll(/\(\s*([0-9a-zA-Z]{1,5})\s*\)/g)].map((m) => m[1]!)
+  const clip = (value: string, max = 700) => (value.length > max ? `${value.slice(0, max).replace(/\s+\S*$/, '')} …` : value)
+  if (!labels.length) return { text: clip(wording, 600), note: null }
+  let at = 0
+  for (const label of labels) {
+    const pattern = new RegExp(`(^|\\n|\\[)\\(${label}\\)`, 'g')
+    pattern.lastIndex = at
+    const found = pattern.exec(wording)
+    if (!found) return { text: clip(wording, 400), note: `clause (${labels.join(')(')}) is not in the loaded official text — it may have been inserted after this consolidation; load the latest consolidated text` }
+    at = found.index + found[1]!.length
+  }
+  // Stop at the next clause of the same level, or at an amendment footnote of the consolidated text.
+  const rest = wording.slice(at)
+  const last = labels[labels.length - 1]!
+  const sibling = /^\d+$/.test(last) ? /\n\(\d+[A-Z]?\)/ : /^[ivxl]+$/.test(last) ? /\n\([ivxl]+\)/ : /\n\([a-z]{1,3}\)/
+  const footnote = /\n?\s*\d{1,3}\s+(?:Substituted|Inserted|Omitted|Added|Renumbered|Re-numbered|Words?)\b/
+  const ends = [rest.slice(1).search(sibling), rest.slice(1).search(footnote)].filter((index) => index >= 0).map((index) => index + 1)
+  return { text: clip(ends.length ? rest.slice(0, Math.min(...ends)).trim() : rest), note: null }
 }
 
 function helpSources(viewer: AskViewer, question: string): AskSource[] {
@@ -250,7 +282,7 @@ function composed(language: AskAnswer['language'], question: string, facts: AskF
   const law = sources.filter((s) => s.kind === 'gst-law')
   if (law.length) {
     lines.push('', hi ? 'GST library me mila (verify karke hi use karein):' : 'From the GST statutory library (verify before relying on it):')
-    for (const l of law.slice(0, 4)) lines.push(`• ${l.title}`)
+    for (const l of law.slice(0, 4)) lines.push(`• ${l.title}${l.quote ? `\n  “${l.quote}”` : ''}${l.note ? `\n  (${l.note})` : ''}`)
   }
   const docs = sources.filter((s) => s.kind === 'document')
   if (docs.length) {
@@ -287,7 +319,7 @@ export async function askNetfix(viewer: AskViewer, question: string): Promise<As
     ].join('\n')
     try {
       const { text } = await generateText({
-        model: MODEL,
+        model: chatModel(MODEL),
         instructions: `You are "Ask Netfix", the assistant of an AI Legal & Financial ERP portal. Answer ONLY from the PROJECT FIGURES and SOURCES given; they are this organisation's live data, its own documents, its GST statutory library and the portal guide.
 Never invent numbers, names, sections, notifications, dates or menus. If the evidence does not answer the question, say what is missing and which menu to look in.
 Cite sources as [n]. Legal content is an AI preliminary view that needs professional review; say so when you quote law. At most 180 words.

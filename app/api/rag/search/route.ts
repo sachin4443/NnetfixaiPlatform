@@ -1,4 +1,6 @@
 import { keywordSearch, tryEmbed } from '@/lib/rag'
+import { embeddingModelId } from '@/lib/ai/provider'
+import { ensureEmbeddingColumns } from '@/lib/ai/embeddings-backfill'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiAuthError, requireApiUser } from '@/lib/require-api-user'
@@ -21,6 +23,7 @@ async function handlePOST(request: Request) {
   try {
     // Meaning search when an embedding service is set up and passages have vectors;
     // otherwise (or when nothing is found that way) keyword search.
+    await ensureEmbeddingColumns()
     const embeddings = await tryEmbed([parsed.data.query])
     if (!embeddings) return NextResponse.json({ results: await keywordSearch(session.user.id, parsed.data.query, limit), mode: 'keyword' })
     const queryVector = JSON.stringify(embeddings[0])
@@ -43,6 +46,8 @@ async function handlePOST(request: Request) {
       .where(and(
         eq(ragDocumentChunks.userId, session.user.id),
         isNotNull(ragDocumentChunks.embedding),
+        // Only vectors of the model that embedded the question are comparable.
+        sql`coalesce(embedding_model, 'openai/text-embedding-3-small') = ${embeddingModelId()}`,
       ))
       .orderBy(distance)
       .limit(limit)
